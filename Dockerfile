@@ -257,7 +257,7 @@ RUN --mount=type=cache,target=/home/nonroot/.cache/upscale-weights,uid=65532,gid
 
 # Stage 3: FINAL RUNTIME
 # ------------------------------------------------------------------------------------------
-FROM dhi.io/debian-base:trixie-debian13@sha256:2701bf4a0eb97d2233a94b031043342d77595152567793db9fc52b591d97773a AS final-stage
+FROM dhi.io/debian-base:trixie-debian13@sha256:b213d50bce192b4987e3745194e47a0ecced2a26fb995d6d8aef6359ca2f8ef5 AS final-stage
 
 LABEL org.opencontainers.image.authors="Karim Zouine <mails.karimzouine@gmail.com>" \
       org.opencontainers.image.vendor="Karim Zouine" \
