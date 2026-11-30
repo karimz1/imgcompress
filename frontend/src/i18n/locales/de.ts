@@ -515,6 +515,10 @@ export const de: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "Öffentliche API aktiv",
+    apiDisabled: "Öffentliche API aus",
+    instanceOrigin: "Instanz-Adresse",
+    localApiDocs: "Lokale API-Dokumentation",
     build: {
       title: "Build-Details",
       description: "Die Version, die auf diesem Gerät läuft.",

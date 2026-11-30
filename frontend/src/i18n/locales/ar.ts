@@ -514,6 +514,10 @@ export const ar: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "واجهة API العامة مفعّلة",
+    apiDisabled: "واجهة API العامة معطّلة",
+    instanceOrigin: "عنوان المثيل",
+    localApiDocs: "وثائق API المحلية",
     build: {
       title: "تفاصيل الإصدار",
       description: "الإصدار الذي يعمل على هذا الجهاز.",

@@ -515,6 +515,10 @@ export const hi: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "सार्वजनिक API चालू है",
+    apiDisabled: "सार्वजनिक API बंद है",
+    instanceOrigin: "इंस्टेंस का पता",
+    localApiDocs: "स्थानीय API दस्तावेज़",
     build: {
       title: "बिल्ड का विवरण",
       description: "इस डिवाइस पर चल रहा बिल्ड।",

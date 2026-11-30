@@ -515,6 +515,10 @@ export const ru: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "Публичный API включён",
+    apiDisabled: "Публичный API отключён",
+    instanceOrigin: "Адрес экземпляра",
+    localApiDocs: "Локальная документация API",
     build: {
       title: "Сведения о сборке",
       description: "Сборка, запущенная на этом устройстве.",

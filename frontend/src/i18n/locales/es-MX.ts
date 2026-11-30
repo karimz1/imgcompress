@@ -515,6 +515,10 @@ export const esMX: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "API pública activada",
+    apiDisabled: "API pública desactivada",
+    instanceOrigin: "Dirección de la instancia",
+    localApiDocs: "Documentación local de la API",
     build: {
       title: "Detalles de la compilación",
       description: "La compilación que se ejecuta en este dispositivo.",

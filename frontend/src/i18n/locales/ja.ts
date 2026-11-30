@@ -515,6 +515,10 @@ export const ja: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "公開 API は有効です",
+    apiDisabled: "公開 API は無効です",
+    instanceOrigin: "インスタンスのアドレス",
+    localApiDocs: "ローカル API ドキュメント",
     build: {
       title: "ビルド情報",
       description: "このデバイスで実行中のビルドです。",

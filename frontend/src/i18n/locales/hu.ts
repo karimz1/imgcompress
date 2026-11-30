@@ -516,6 +516,10 @@ export const hu: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "A nyilvános API be van kapcsolva",
+    apiDisabled: "A nyilvános API ki van kapcsolva",
+    instanceOrigin: "A példány címe",
+    localApiDocs: "Helyi API-dokumentáció",
     build: {
       title: "Build adatai",
       description: "Az ezen az eszközön futó build.",

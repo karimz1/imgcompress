@@ -512,6 +512,10 @@ export const en = {
   },
 
   footer: {
+    apiEnabled: "Public API enabled",
+    apiDisabled: "Public API off",
+    instanceOrigin: "Instance address",
+    localApiDocs: "Local API documentation",
     build: {
       title: "Build details",
       description: "The build running on this device.",

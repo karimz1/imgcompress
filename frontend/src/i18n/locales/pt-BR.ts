@@ -515,6 +515,10 @@ export const ptBR: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "API pública ativada",
+    apiDisabled: "API pública desativada",
+    instanceOrigin: "Endereço da instância",
+    localApiDocs: "Documentação local da API",
     build: {
       title: "Detalhes da compilação",
       description: "A compilação em execução neste dispositivo.",

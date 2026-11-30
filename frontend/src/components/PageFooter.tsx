@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, Heart, ArrowUpCircle } from "lucide-react";
 import { useVersionCheck } from "@/hooks/useVersionCheck";
@@ -12,6 +12,20 @@ type PageFooterProps = React.HTMLAttributes<HTMLDivElement> & { checkForUpdates:
 
 const PageFooter = ({ checkForUpdates, ...props }: PageFooterProps) => {
   const { t } = useTranslation();
+  const [connection, setConnection] = useState<{ publicApi: boolean; origin: string } | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    fetch("/api/v1/info", { signal: request.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((info) => {
+        if (!request.signal.aborted && typeof info?.public_api_enabled === "boolean") {
+          setConnection({ publicApi: info.public_api_enabled, origin: window.location.origin });
+        }
+      })
+      .catch(() => {});
+    return () => request.abort();
+  }, []);
+
   const buildInfo = useBuildInfo();
   const { currentVersion, latestVersion, updateAvailable } = useVersionCheck(buildInfo?.version, checkForUpdates);
   // The baked-in build wins: an RC knows its own version, the notes may not.
@@ -80,6 +94,17 @@ const PageFooter = ({ checkForUpdates, ...props }: PageFooterProps) => {
               {t("footer.releaseNotes")}
             </a>
           </div>
+        )}
+        {connection && (
+          <details className="text-xs text-foreground/70" data-testid="footer-api-status">
+            <summary className="w-fit mx-auto cursor-pointer hover:text-foreground">
+              {t(connection.publicApi ? "footer.apiEnabled" : "footer.apiDisabled")}
+            </summary>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <span className="break-all">{t("footer.instanceOrigin")} <span className="font-mono">{connection.origin}</span></span>
+              {connection.publicApi && <a href="/api/v1/docs" className="underline underline-offset-4">{t("footer.localApiDocs")}</a>}
+            </div>
+          </details>
         )}
       </div>
     </footer>

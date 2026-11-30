@@ -151,3 +151,17 @@ test('without notes or metadata the version row stays hidden', async ({ page }) 
   await expect(page.locator('footer').getByText(/Version/)).toHaveCount(0);
   await expect(page.locator('footer').getByRole('link', { name: 'Release Notes' })).toHaveCount(0);
 });
+
+for (const enabled of [false, true]) {
+  test(`footer identifies this instance and public API mode (${enabled})`, async ({ page }) => {
+    await page.route('**/api/v1/info', (route) => route.fulfill({ json: { public_api_enabled: enabled } }));
+    await page.goto('/');
+    const status = page.getByTestId('footer-api-status');
+    await status.locator('summary').click();
+    await expect(status).toContainText(enabled ? 'Public API enabled' : 'Public API off');
+    await expect(status).toContainText(new URL(page.url()).origin);
+    const docs = status.getByRole('link', { name: 'Local API documentation' });
+    if (enabled) await expect(docs).toHaveAttribute('href', '/api/v1/docs');
+    else await expect(docs).toHaveCount(0);
+  });
+}

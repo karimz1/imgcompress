@@ -514,6 +514,10 @@ export const zhCN: TranslationSchema = {
   },
 
   footer: {
+    apiEnabled: "公开 API 已启用",
+    apiDisabled: "公开 API 已关闭",
+    instanceOrigin: "实例地址",
+    localApiDocs: "本地 API 文档",
     build: {
       title: "构建详情",
       description: "此设备上正在运行的构建。",
