@@ -24,7 +24,39 @@ const DETAIL_CACHE_LIMIT = 96_000_000;
 
 interface DetailCache {
   images: Map<string, string>;
+  requests: Map<string, Promise<string>>;
+  controller: AbortController;
   full: boolean;
+}
+
+function requestDetail(cache: DetailCache, id: string, file: File, pageIndex: number, settingsKey: string, side: number): Promise<string> {
+  const cached = cache.images.get(id);
+  if (cached) {
+    cache.images.delete(id);
+    cache.images.set(id, cached);
+    return Promise.resolve(cached);
+  }
+  const running = cache.requests.get(id);
+  if (running) return running;
+  if (cache.controller.signal.aborted) cache.controller = new AbortController();
+  const request = previewPdfSource(file, cache.controller.signal, pageIndex, JSON.parse(settingsKey), side)
+    .then(([result]) => {
+      const raster = result.preview;
+      let size = raster.length + [...cache.images.values()].reduce((total, value) => total + value.length, 0);
+      if (size > DETAIL_CACHE_LIMIT) cache.full = true;
+      if (raster.length <= DETAIL_CACHE_LIMIT) {
+        cache.images.set(id, raster);
+        for (const [key, value] of cache.images) {
+          if (size <= DETAIL_CACHE_LIMIT) break;
+          cache.images.delete(key);
+          size -= value.length;
+        }
+      }
+      return raster;
+    })
+    .finally(() => { cache.requests.delete(id); });
+  cache.requests.set(id, request);
+  return request;
 }
 
 export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onClose, returnFocus }: Props) {
@@ -33,7 +65,9 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
   const [viewportNode, setViewportNode] = useState<HTMLDivElement | null>(null);
   const mountViewport = useCallback((element: HTMLDivElement | null) => { viewport.current = element; setViewportNode(element); }, []);
   const settingsKey = JSON.stringify(settings);
-  const detailCache = useMemo<DetailCache>(() => ({ images: new Map(), full: false }), [settingsKey]);
+  const hasPages = pages.length > 0;
+  const detailCache = useMemo<DetailCache>(() => ({ images: new Map(), requests: new Map(), controller: new AbortController(), full: false }), [hasPages, settingsKey]);
+  useEffect(() => () => detailCache.controller.abort(), [detailCache]);
   const [settled, setSettled] = useState<{ cache: DetailCache; ids: Set<string> }>();
   const recordDetail = useCallback((id: string) => {
     setSettled((previous) => {
@@ -295,8 +329,8 @@ function PageImage({ page, settings, viewport, cache, preload, onSettled, zoom, 
   const height = dimensions.height * 4 / 3 * zoom;
   const pixelRatio = useRef(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1).current;
   const requiredSide = Math.min(8192, Math.max(2400, Math.ceil(Math.max(page.width, page.height) * 4 / 3 * 4 * pixelRatio)));
+  const { id, file, page: pageIndex } = page;
   const settingsKey = JSON.stringify(settings);
-  const cacheKey = page.id;
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
       visible.current = entry.isIntersecting;
@@ -307,47 +341,27 @@ function PageImage({ page, settings, viewport, cache, preload, onSettled, zoom, 
   }, [viewport]);
   useEffect(() => {
     if (!shouldLoad) { setPreview(null); setFailed(false); return; }
-    const cached = cache.images.get(cacheKey);
-    if (cached) {
-      cache.images.delete(cacheKey);
-      cache.images.set(cacheKey, cached);
-      setPreview(cached);
-      onSettled(page.id);
-      return;
-    }
-    setPreview(null);
-    const request = new AbortController();
+    let active = true;
     setFailed(false);
     async function renderDetail() {
       try {
-        const [result] = await previewPdfSource(page.file, request.signal, page.page, JSON.parse(settingsKey), requiredSide);
-        if (request.signal.aborted) return;
+        const src = await requestDetail(cache, id, file, pageIndex, settingsKey, requiredSide);
+        if (!active) return;
         if (visible.current) {
           const raster = new Image();
-          raster.src = result.preview;
+          raster.src = src;
           await raster.decode();
         }
-        if (request.signal.aborted) return;
-        const storedBytes = [...cache.images.values()].reduce((size, value) => size + value.length, 0);
-        if (storedBytes + result.preview.length > DETAIL_CACHE_LIMIT) cache.full = true;
-        if (result.preview.length <= DETAIL_CACHE_LIMIT) {
-          cache.images.set(cacheKey, result.preview);
-          let cacheSize = storedBytes + result.preview.length;
-          for (const [key, value] of cache.images) {
-            if (cacheSize <= DETAIL_CACHE_LIMIT) break;
-            cache.images.delete(key);
-            cacheSize -= value.length;
-          }
-        }
-        setPreview(result.preview);
-        onSettled(page.id);
+        if (!active) return;
+        setPreview(src);
+        onSettled(id);
       } catch {
-        if (!request.signal.aborted) { setFailed(true); onSettled(page.id); }
+        if (active) { setFailed(true); onSettled(id); }
       }
     }
     void renderDetail();
-    return () => request.abort();
-  }, [cache, cacheKey, shouldLoad, page.file, page.page, settingsKey, requiredSide, onSettled, page.id]);
+    return () => { active = false; };
+  }, [cache, shouldLoad, id, file, pageIndex, settingsKey, requiredSide, onSettled]);
   return <div ref={element} style={{ width, height }} className={cn("relative overflow-hidden bg-white shadow-md ring-1 ring-black/10", !page.included && "opacity-50", marked && "ring-2 ring-blue-500")}>
     {preview && nearby ? (
       // eslint-disable-next-line @next/next/no-img-element
