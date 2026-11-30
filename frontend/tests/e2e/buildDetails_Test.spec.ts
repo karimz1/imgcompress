@@ -153,11 +153,13 @@ test('without notes or metadata the version row stays hidden', async ({ page }) 
 });
 
 for (const enabled of [false, true]) {
-  test(`footer identifies this instance and public API mode (${enabled})`, async ({ page }) => {
+  test(`build details identify this instance and public API mode (${enabled})`, async ({ page }) => {
+    await page.route('**/build-info.json', (route) => route.fulfill({ json: metadata }));
     await page.route('**/api/v1/info', (route) => route.fulfill({ json: { public_api_enabled: enabled } }));
     await page.goto('/');
-    const status = page.getByTestId('footer-api-status');
-    await status.locator('summary').click();
+    await expect(page.locator('footer').getByText(/Public API/)).toHaveCount(0);
+    await page.getByTestId('build-details-trigger').click();
+    const status = page.getByTestId('build-details-dialog').getByTestId('build-api-status');
     await expect(status).toContainText(enabled ? 'Public API enabled' : 'Public API off');
     await expect(status).toContainText(new URL(page.url()).origin);
     const docs = status.getByRole('link', { name: 'Local API documentation' });
