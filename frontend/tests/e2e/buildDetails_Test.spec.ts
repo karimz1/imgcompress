@@ -77,11 +77,12 @@ test('an installed RC offers its stable release even if the notes already list t
   await expect(page.getByText('Update available', { exact: false })).toContainText('0.10.0');
 });
 
-test('missing metadata links the displayed version to the release notes', async ({ page }) => {
+test('missing metadata retains the version and release-notes link', async ({ page }) => {
   await page.route('**/build-info.json', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto('/');
-  await expect(page.locator('footer').getByRole('link', { name: 'Version 0.9.0', exact: true })).toHaveAttribute('href', 'https://imgcompress.karimzouine.com/release-notes/');
+  await expect(page.locator('footer').getByText('Version 0.9.0', { exact: true })).toBeVisible();
   await expect(page.getByTestId('build-details-trigger')).not.toBeVisible();
+  await expect(page.locator('footer').getByRole('link', { name: 'Release Notes' })).toBeVisible();
 });
 
 test('copy details includes the installed build and its source link', async ({ page, context }) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { parseBuildInfo, type BuildInfo } from "@/lib/build-info";
 
 // build-info.json is written into the image at build time. Dev servers and
-// older images don't have it, so null just means "link the version to the release notes".
+// older images don't have it, so null just means "show the plain version".
 export function useBuildInfo(): BuildInfo | null {
   const [info, setInfo] = useState<BuildInfo | null>(null);
 
