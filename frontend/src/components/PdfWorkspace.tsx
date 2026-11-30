@@ -61,8 +61,9 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   const validLayout = draftSettings.pdf_preset === "original" || (draftMargin >= 0 && draftMargin <= 20);
   const layoutPending = open && draftSettings.apply_layout && validLayout && !error
     && JSON.stringify(draftSettings) !== JSON.stringify(settings);
+  const editingLocked = busy || layoutPending;
   const selected = pages.filter((page) => page.included);
-  const sort = usePdfPageSort(pages, updatePages, busy || !open);
+  const sort = usePdfPageSort(pages, updatePages, editingLocked || !open);
 
   function languageName(code: string) {
     const locale = ({ eng: "en", deu: "de", fra: "fr", spa: "es", ita: "it", por: "pt", rus: "ru", jpn: "ja", chi_sim: "zh-Hans", chi_tra: "zh-Hant", ara: "ar", hin: "hi", hun: "hu" } as Record<string, string>)[code] ?? code;
@@ -256,7 +257,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
           if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDropActive(true); }
         }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropActive(false); }} onDrop={(event) => {
           event.preventDefault(); setDropActive(false);
-          if (!busy && event.dataTransfer.files.length) void addFiles(Array.from(event.dataTransfer.files), [...pages, ...deletedPages], settings, true);
+          if (!editingLocked && event.dataTransfer.files.length) void addFiles(Array.from(event.dataTransfer.files), [...pages, ...deletedPages], settings, true);
         }}>
           <DialogHeader className="shrink-0 border-b px-5 pb-4 pt-5 pr-12 text-start">
             <DialogTitle ref={workspaceTitle} tabIndex={-1} className="outline-none">{t("pdfWorkspace.title")}</DialogTitle>
@@ -266,14 +267,14 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
               : <p className="text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{t("pdfWorkspace.keepSizes")}</p>}
           </DialogHeader>
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
-            <input ref={input} type="file" multiple accept={PDF_WORKSPACE_ACCEPT} className="sr-only" aria-label={t("pdfWorkspace.add")} data-testid="pdf-workspace-input" disabled={busy} onChange={(event) => {
+            <input ref={input} type="file" multiple accept={PDF_WORKSPACE_ACCEPT} className="sr-only" aria-label={t("pdfWorkspace.add")} data-testid="pdf-workspace-input" disabled={editingLocked} onChange={(event) => {
               void addFiles(Array.from(event.target.files ?? []), [...pages, ...deletedPages], settings, true); event.target.value = "";
             }} />
-            <Button type="button" size="sm" disabled={busy} onClick={() => input.current?.click()}><Plus />{t("pdfWorkspace.add")}</Button>
-            <Button type="button" size="sm" variant="outline" disabled={busy || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: true })))}>{t("pdfWorkspace.selectAll")}</Button>
-            <Button type="button" size="sm" variant="outline" disabled={busy || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: false })))}>{t("pdfWorkspace.deselectAll")}</Button>
-            <Button type="button" size="sm" variant="ghost" disabled={busy || pages.length === selected.length} onClick={() => deletePages((page) => !page.included)}><Trash2 />{t("pdfWorkspace.removeExcluded")}</Button>
-            {removed && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setPages(removed.pages); setDeletedPages(removed.deletedPages); setRemoved(null); }}><Undo2 />{t("pdfWorkspace.undo")}</Button>}
+            <Button type="button" size="sm" disabled={editingLocked} onClick={() => input.current?.click()}><Plus />{t("pdfWorkspace.add")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={editingLocked || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: true })))}>{t("pdfWorkspace.selectAll")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={editingLocked || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: false })))}>{t("pdfWorkspace.deselectAll")}</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={editingLocked || pages.length === selected.length} onClick={() => deletePages((page) => !page.included)}><Trash2 />{t("pdfWorkspace.removeExcluded")}</Button>
+            {removed && <Button type="button" size="sm" variant="ghost" disabled={editingLocked} onClick={() => { setPages(removed.pages); setDeletedPages(removed.deletedPages); setRemoved(null); }}><Undo2 />{t("pdfWorkspace.undo")}</Button>}
             <span className="ms-auto text-sm text-muted-foreground" aria-live="polite" data-testid="pdf-workspace-count">{t("pdfWorkspace.summary", { selected: selected.length, total: pages.length })}</span>
           </div>
           {files.length > 0 && <details className="shrink-0 border-b px-4 py-2 text-sm">
@@ -281,62 +282,71 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
             <ul className="mt-2 max-h-[18dvh] space-y-1 overflow-auto">
               {files.map((file) => <li key={fileKeyOf(file)} className="flex items-center justify-between gap-2">
                 <span className="truncate" title={fileKeyOf(file)}>{fileKeyOf(file)}</span>
-                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onRemoveFile(file)}
+                <Button type="button" size="sm" variant="ghost" disabled={editingLocked} onClick={() => onRemoveFile(file)}
                   aria-label={`${t("form.filesList.removeButton")} ${fileKeyOf(file)}`} data-testid="pdf-workspace-remove-source">{t("form.filesList.removeButton")}</Button>
               </li>)}
             </ul>
           </details>}
-          {busy && <p role="status" className="flex shrink-0 items-center gap-2 border-b bg-blue-500/5 px-5 py-3 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{progress}</p>}
           {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
-          <div ref={sort.scrollRef} className={cn("min-h-0 flex-1 overflow-auto overscroll-contain p-4", dropActive && "bg-blue-500/10 ring-2 ring-inset ring-blue-500")}>
-            {!pages.length ? (
-              <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center disabled:opacity-50">
-                <FileStack className="h-10 w-10 text-blue-500" /><span className="font-medium">{t("pdfWorkspace.empty")}</span><span className="text-sm text-muted-foreground">{t("pdfWorkspace.formats")}</span>
-              </button>
-            ) : (
-              <div ref={sort.gridRef} className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {pages.map((page, index) => {
-                  const number = page.included ? ++outputNumber : null;
-                  const label = t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 });
-                  return (
-                    <article key={page.id} data-page-id={page.id} data-testid="pdf-workspace-page" data-included={page.included}
-                      onPointerDown={(event) => sort.onPointerDown(event, page.id)} onTouchStart={(event) => sort.onTouchStart(event, page.id)} onDragStart={(event) => event.preventDefault()}
-                      className={cn("min-w-0 select-none rounded-lg border bg-card p-2 transition-[border-color,box-shadow]", !busy && "cursor-grab active:cursor-grabbing", page.included ? "border-blue-500/60" : "border-dashed border-muted-foreground/40", sort.dragged === page.id && "opacity-20 ring-2 ring-blue-500/50")}>
-                      <div className="mb-2 flex items-center justify-between gap-1">
-                        <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium">
-                          <input type="checkbox" checked={page.included} disabled={busy} onChange={() => updatePages((current) => current.map((item) => item.id === page.id ? { ...item, included: !item.included } : item))} aria-label={t("pdfWorkspace.include", { name: label })} className="h-4 w-4 accent-blue-600" />
-                          <span>{number ? t("pdfWorkspace.outputPage", { page: number }) : t("pdfWorkspace.excluded")}</span>
-                        </label>
-                        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
-                      </div>
-                      <div data-testid="pdf-workspace-thumbnail" className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded bg-slate-100">
-                        {/* Previews come from the local API, not the Next image optimizer. */}
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={page.preview} alt={label} draggable={false} loading="lazy" className={cn("pointer-events-none h-full w-full object-contain p-2 transition-transform motion-reduce:transition-none", !page.included && "opacity-40")} style={{ transform: `rotate(${page.rotation}deg)`, scale: page.rotation % 180 ? "0.72" : "1" }} />
-                        <div className="absolute bottom-2 right-2 flex gap-1">
-                          <Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50" aria-label={t("pdfWorkspace.preview", { name: label })} title={t("pdfWorkspace.preview", { name: label })} onClick={(event) => { zoomTrigger.current = event.currentTarget; setZoom(page); }}><ZoomIn /></Button>
-                          <Button type="button" size="icon" variant="outline" disabled={busy} className="h-9 w-9 border-red-200 bg-white text-red-600 shadow-sm hover:bg-red-50 hover:text-red-700" aria-label={t("crop.fit.layers.remove", { name: label })} title={t("crop.fit.layers.remove", { name: label })} onClick={() => deletePages((item) => item.id === page.id)}><Trash2 /></Button>
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <div ref={sort.scrollRef} aria-busy={editingLocked} className={cn("h-full overflow-auto overscroll-contain p-4", dropActive && "bg-blue-500/10 ring-2 ring-inset ring-blue-500")}>
+              {!pages.length ? (
+                <button type="button" disabled={editingLocked} onClick={() => input.current?.click()} className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center disabled:opacity-50">
+                  <FileStack className="h-10 w-10 text-blue-500" /><span className="font-medium">{t("pdfWorkspace.empty")}</span><span className="text-sm text-muted-foreground">{t("pdfWorkspace.formats")}</span>
+                </button>
+              ) : (
+                <div ref={sort.gridRef} className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {pages.map((page, index) => {
+                    const number = page.included ? ++outputNumber : null;
+                    const label = t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 });
+                    return (
+                      <article key={page.id} data-page-id={page.id} data-testid="pdf-workspace-page" data-included={page.included}
+                        onPointerDown={(event) => sort.onPointerDown(event, page.id)} onTouchStart={(event) => sort.onTouchStart(event, page.id)} onDragStart={(event) => event.preventDefault()}
+                        className={cn("min-w-0 select-none rounded-lg border bg-card p-2 transition-[border-color,box-shadow]", !editingLocked && "cursor-grab active:cursor-grabbing", page.included ? "border-blue-500/60" : "border-dashed border-muted-foreground/40", sort.dragged === page.id && "opacity-20 ring-2 ring-blue-500/50")}>
+                        <div className="mb-2 flex items-center justify-between gap-1">
+                          <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium">
+                            <input type="checkbox" checked={page.included} disabled={editingLocked} onChange={() => updatePages((current) => current.map((item) => item.id === page.id ? { ...item, included: !item.included } : item))} aria-label={t("pdfWorkspace.include", { name: label })} className="h-4 w-4 accent-blue-600" />
+                            <span>{number ? t("pdfWorkspace.outputPage", { page: number }) : t("pdfWorkspace.excluded")}</span>
+                          </label>
+                          <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
                         </div>
-                      </div>
-                      <p className="mt-2 truncate text-xs font-medium" title={page.file.name}>{page.file.name}</p>
-                      <p className="text-xs text-muted-foreground">{t("pdfWorkspace.sourcePage", { page: page.page + 1 })}</p>
-                      <div className="mt-2 flex justify-between gap-1">
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={busy || index === 0} aria-label={t("pdfWorkspace.moveEarlier", { name: label })} onClick={() => updatePages((current) => movePdfPage(current, page.id, current[index - 1].id))}><ArrowLeft /></Button>
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={busy} aria-label={t("pdfWorkspace.rotate", { name: label })} onClick={() => updatePages((current) => current.map((item) => item.id === page.id ? { ...item, rotation: (item.rotation + 90) % 360 } : item))}><RotateCw /></Button>
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={busy || index === pages.length - 1} aria-label={t("pdfWorkspace.moveLater", { name: label })} onClick={() => updatePages((current) => movePdfPage(current, page.id, current[index + 1].id))}><ArrowRight /></Button>
-                      </div>
-                    </article>
-                  );
-                })}
+                        <div data-testid="pdf-workspace-thumbnail" className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded bg-slate-100">
+                          {/* Previews come from the local API, not the Next image optimizer. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={page.preview} alt={label} draggable={false} loading="lazy" className={cn("pointer-events-none h-full w-full object-contain p-2 transition-transform motion-reduce:transition-none", !page.included && "opacity-40")} style={{ transform: `rotate(${page.rotation}deg)`, scale: page.rotation % 180 ? "0.72" : "1" }} />
+                          <div className="absolute bottom-2 right-2 flex gap-1">
+                            <Button type="button" size="icon" variant="outline" disabled={editingLocked} className="h-9 w-9 border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50" aria-label={t("pdfWorkspace.preview", { name: label })} title={t("pdfWorkspace.preview", { name: label })} onClick={(event) => { zoomTrigger.current = event.currentTarget; setZoom(page); }}><ZoomIn /></Button>
+                            <Button type="button" size="icon" variant="outline" disabled={editingLocked} className="h-9 w-9 border-red-200 bg-white text-red-600 shadow-sm hover:bg-red-50 hover:text-red-700" aria-label={t("crop.fit.layers.remove", { name: label })} title={t("crop.fit.layers.remove", { name: label })} onClick={() => deletePages((item) => item.id === page.id)}><Trash2 /></Button>
+                          </div>
+                        </div>
+                        <p className="mt-2 truncate text-xs font-medium" title={page.file.name}>{page.file.name}</p>
+                        <p className="text-xs text-muted-foreground">{t("pdfWorkspace.sourcePage", { page: page.page + 1 })}</p>
+                        <div className="mt-2 flex justify-between gap-1">
+                          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={editingLocked || index === 0} aria-label={t("pdfWorkspace.moveEarlier", { name: label })} onClick={() => updatePages((current) => movePdfPage(current, page.id, current[index - 1].id))}><ArrowLeft /></Button>
+                          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={editingLocked} aria-label={t("pdfWorkspace.rotate", { name: label })} onClick={() => updatePages((current) => current.map((item) => item.id === page.id ? { ...item, rotation: (item.rotation + 90) % 360 } : item))}><RotateCw /></Button>
+                          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={editingLocked || index === pages.length - 1} aria-label={t("pdfWorkspace.moveLater", { name: label })} onClick={() => updatePages((current) => movePdfPage(current, page.id, current[index + 1].id))}><ArrowRight /></Button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {editingLocked && (
+              <div className="absolute inset-0 z-10 grid place-items-center bg-background/70 px-4 backdrop-blur-[1px]">
+                <p role="status" data-testid="pdf-preview-loading" className="flex max-w-full items-center gap-2 rounded-lg border bg-background px-4 py-3 text-sm font-medium text-foreground shadow-md">
+                  <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />
+                  <span className="min-w-0 break-words">{progress || t("pdfWorkspace.refreshPreview")}</span>
+                </p>
               </div>
             )}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-t p-4">
             <div className="flex w-full flex-wrap items-center gap-2 text-sm">
-              <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={busy || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
-              <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={busy || layoutPending || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
+              <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={editingLocked || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
+              <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={editingLocked || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
               {ocr && <div className="w-full sm:w-auto sm:min-w-56">
-                <PdfSelect label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy || !ocrStatus?.available}
+                <PdfSelect label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={editingLocked || !ocrStatus?.available}
                   onChange={setOcrLanguage} options={[
                     { value: "auto", label: t("pdfWorkspace.ocrAuto") },
                     ...(ocrStatus?.languages ?? []).map((code) => ({ value: code, label: languageName(code) })),
@@ -347,13 +357,13 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
             </div>
             <div className="ms-auto flex w-full items-center justify-end gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none"><label htmlFor="pdf-workspace-filename" className="sr-only">{t("pdfWorkspace.filename")}</label>
-              <Input id="pdf-workspace-filename" value={filename} disabled={busy} onChange={(event) => setFilename(event.target.value)} className="min-w-0 sm:w-44" aria-label={t("pdfWorkspace.filename")} /><span className="shrink-0 text-sm text-muted-foreground">.pdf</span></div>
-              <Button type="button" className="min-w-0 px-2 sm:px-4" disabled={busy || layoutPending || !validLayout || !pages.length} onClick={closeWorkspace} data-testid="pdf-workspace-save"><Check /><span className="truncate">{t("pdfWorkspace.saveSelection")}</span></Button>
+              <Input id="pdf-workspace-filename" value={filename} disabled={editingLocked} onChange={(event) => setFilename(event.target.value)} className="min-w-0 sm:w-44" aria-label={t("pdfWorkspace.filename")} /><span className="shrink-0 text-sm text-muted-foreground">.pdf</span></div>
+              <Button type="button" className="min-w-0 px-2 sm:px-4" disabled={editingLocked || !validLayout || !pages.length} onClick={closeWorkspace} data-testid="pdf-workspace-save"><Check /><span className="truncate">{t("pdfWorkspace.saveSelection")}</span></Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
-      <PdfDocumentPreview pages={pages} initialPage={open ? zoom : null} settings={settings} onChange={updatePages} onClose={() => setZoom(null)} returnFocus={() => zoomTrigger.current?.focus()} />
+      <PdfDocumentPreview pages={pages} initialPage={open && !editingLocked ? zoom : null} settings={settings} onChange={updatePages} onClose={() => setZoom(null)} returnFocus={() => zoomTrigger.current?.focus()} />
     </>
   );
 }

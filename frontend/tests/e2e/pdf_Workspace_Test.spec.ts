@@ -246,9 +246,29 @@ test("workspace paper settings refresh the preview and preserve edits for export
   await page.getByRole("option", { name: "Letter Portrait", exact: true }).click();
   await expect(workspace.getByRole("alert")).toContainText("Preview temporarily unavailable");
   await expect(preset).toHaveText("A4 Portrait");
+  let releasePreview!: () => void;
+  const holdPreview = new Promise<void>((resolve) => { releasePreview = resolve; });
+  await page.route("**/api/v1/pdf/preview", async (route) => {
+    await holdPreview;
+    await route.fallback();
+  }, { times: 1 });
   await preset.click();
   await page.getByRole("option", { name: "Letter Portrait", exact: true }).click();
+  const preview = cards.first().getByRole("button", { name: /^Preview/ });
+  try {
+    await expect(workspace.getByTestId("pdf-preview-loading")).toHaveText("Updating preview…");
+    await expect(cards).toHaveCount(2);
+    await expect(preview).toBeDisabled();
+    await expect(cards.first().getByRole("checkbox")).toBeDisabled();
+    await expect(cards.last().getByRole("button", { name: /^Rotate/ })).toBeDisabled();
+    await expect(workspace.getByTestId("pdf-workspace-save")).toBeDisabled();
+    await expect(page.getByTestId("pdf-document-preview")).toHaveCount(0);
+  } finally {
+    releasePreview();
+  }
   await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("Letter Portrait");
+  await expect(workspace.getByTestId("pdf-preview-loading")).toHaveCount(0);
+  await expect(preview).toBeEnabled();
   const margin = workspace.getByRole("spinbutton", { name: /PDF Margin/ });
   await margin.fill("3");
   await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("3 mm");

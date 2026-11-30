@@ -43,7 +43,7 @@ export const esMX: TranslationSchema = {
     "ocrHint": "Agrega texto que se puede buscar a partir de las imágenes generadas.",
     "previousOcr": "Al exportar, se eliminan automáticamente las capas de texto OCR existentes.",
     "ocrAuto": "Detectar idioma automáticamente",
-    "refreshPreview": "Actualizar vista previa",
+    "refreshPreview": "Actualizando vista previa…",
     "ocrUnavailable": "OCR necesita Tesseract y datos de idioma instalados en el servidor.",
     "rasterHint": "Cada página se vuelve a crear desde una imagen. No se copian scripts, archivos adjuntos ni contenido interactivo del original.",
     "title": "Organizar y combinar PDF",

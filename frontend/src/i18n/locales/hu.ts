@@ -43,7 +43,7 @@ export const hu: TranslationSchema = {
     "ocrHint": "Kereshető szöveget ad hozzá a létrehozott képek alapján.",
     "previousOcr": "A meglévő OCR-szövegrétegek exportáláskor automatikusan törlődnek.",
     "ocrAuto": "Nyelv automatikus felismerése",
-    "refreshPreview": "Előnézet frissítése",
+    "refreshPreview": "Az előnézet frissítése…",
     "ocrUnavailable": "A szövegfelismeréshez Tesseract és telepített nyelvi adatok szükségesek a szerveren.",
     "rasterHint": "Minden oldal képből épül újra. Az eredeti szkriptek, mellékletek és interaktív tartalmak nem kerülnek át.",
     "title": "PDF rendezése és egyesítése",

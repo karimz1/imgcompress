@@ -43,7 +43,7 @@ export const de: TranslationSchema = {
     "ocrHint": "Ergänzt durchsuchbaren Text aus den gerenderten Bildern.",
     "previousOcr": "Eine vorhandene OCR-Textebene wird beim Export automatisch entfernt.",
     "ocrAuto": "Sprache automatisch erkennen",
-    "refreshPreview": "Vorschau aktualisieren",
+    "refreshPreview": "Vorschau wird aktualisiert…",
     "ocrUnavailable": "OCR benötigt Tesseract und installierte Sprachdaten auf dem Server.",
     "rasterHint": "Jede Seite wird aus einem Bild neu aufgebaut. Ursprüngliche Skripte, Anhänge und interaktive Inhalte werden nicht übernommen.",
     "title": "PDF ordnen & zusammenfügen",

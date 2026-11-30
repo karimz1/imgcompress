@@ -35,7 +35,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 
 - Dragging works on the thumbnail and surrounding non-interactive card area. Cards follow the pointer and neighboring pages animate into place.
 - Keep checkbox exclusion, rotation, delete, undo, and move buttons usable independently of dragging. Touch users can hold and drag; Escape cancels a drag without closing the editor.
-- Enlarge and delete controls are visible on each thumbnail.
+- Enlarge and delete controls are visible on each thumbnail. While preparing replacement previews, keep the last thumbnails visible under a loading overlay and disable page edits and the full-size viewer until preparation finishes.
 - The enlarged document viewer fills the browser viewport and scrolls through the ordered pages continuously and provides previous/next, a page number field, and a thumbnail navigation rail on wider screens.
 - The enlarged viewer's thumbnail rail has an include/exclude checkbox for every page. The same checkbox is available by each full-size page so it works on narrow screens too. Both update the editor's shared selection immediately.
 - Marking pages is separate from including them in the output. Click marks one page, Shift+click marks a range, Ctrl/Cmd+click adds or removes individual marks, and Ctrl/Cmd+A marks all visible pages. Space includes the marked pages if any are excluded, otherwise excludes them. Keep native text-field shortcuts intact.

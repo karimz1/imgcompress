@@ -43,7 +43,7 @@ export const fr: TranslationSchema = {
     "ocrHint": "Ajoute du texte interrogeable à partir des images produites.",
     "previousOcr": "Les couches de texte OCR existantes sont supprimées automatiquement à l’exportation.",
     "ocrAuto": "Détecter la langue automatiquement",
-    "refreshPreview": "Actualiser l’aperçu",
+    "refreshPreview": "Actualisation de l’aperçu…",
     "ocrUnavailable": "La reconnaissance nécessite Tesseract et des données linguistiques installés sur le serveur.",
     "rasterHint": "Chaque page est reconstruite à partir d’une image. Les scripts, pièces jointes et contenus interactifs d’origine ne sont pas copiés.",
     "title": "Organiser et fusionner des PDF",

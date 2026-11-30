@@ -43,7 +43,7 @@ export const ptBR: TranslationSchema = {
     "ocrHint": "Adiciona texto pesquisável a partir das imagens geradas.",
     "previousOcr": "As camadas de texto OCR existentes são removidas automaticamente na exportação.",
     "ocrAuto": "Detectar idioma automaticamente",
-    "refreshPreview": "Atualizar visualização",
+    "refreshPreview": "Atualizando a visualização…",
     "ocrUnavailable": "O OCR precisa do Tesseract e de dados de idioma instalados no servidor.",
     "rasterHint": "Cada página é recriada a partir de uma imagem. Scripts, anexos e conteúdo interativo do original não são copiados.",
     "title": "Organizar e mesclar PDF",

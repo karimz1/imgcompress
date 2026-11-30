@@ -43,7 +43,7 @@ export const ja: TranslationSchema = {
     "ocrHint": "生成した画像から検索可能な文字を追加します。",
     "previousOcr": "既存の OCR テキストレイヤーは、書き出し時に自動的に削除されます。",
     "ocrAuto": "言語を自動検出",
-    "refreshPreview": "プレビューを更新",
+    "refreshPreview": "プレビューを更新中…",
     "ocrUnavailable": "OCR にはサーバーに Tesseract と言語データをインストールする必要があります。",
     "rasterHint": "各ページを画像から再作成します。元のスクリプト、添付ファイル、対話型コンテンツはコピーされません。",
     "title": "PDF の整理と結合",

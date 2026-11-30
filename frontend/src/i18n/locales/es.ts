@@ -45,7 +45,7 @@ export const es: TranslationSchema = {
     "ocrHint": "Añade texto buscable a partir de las imágenes generadas.",
     "previousOcr": "Las capas de texto OCR existentes se eliminan automáticamente al exportar.",
     "ocrAuto": "Detectar idioma automáticamente",
-    "refreshPreview": "Actualizar vista previa",
+    "refreshPreview": "Actualizando vista previa…",
     "ocrUnavailable": "OCR requiere Tesseract y datos de idioma instalados en el servidor.",
     "rasterHint": "Cada página se reconstruye desde una imagen. No se copian scripts, adjuntos ni contenido interactivo del original.",
     "title": "Organizar y unir PDF",

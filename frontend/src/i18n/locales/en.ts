@@ -41,7 +41,7 @@ export const en = {
     "ocrHint": "Adds searchable text from the rendered images.",
     "previousOcr": "Existing OCR text layers are automatically removed during export.",
     "ocrAuto": "Detect language automatically",
-    "refreshPreview": "Update preview",
+    "refreshPreview": "Updating preview…",
     "ocrUnavailable": "OCR requires Tesseract and installed language data on the server.",
     "rasterHint": "Every page is rebuilt from an image. Original scripts, attachments and interactive content are not copied.",
     "title": "Organize & merge PDF",
