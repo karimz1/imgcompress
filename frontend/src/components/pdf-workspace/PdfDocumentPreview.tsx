@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ArrowUp, ArrowDown, Maximize, Minus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, ArrowUp, ArrowDown, Loader2, Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -265,32 +265,50 @@ function PageImage({ page, settings, viewport, zoom, marked }: { page: Workspace
   const element = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState(false);
   const [preview, setPreview] = useState<{ src: string; side: number } | null>(null);
+  const [failed, setFailed] = useState(false);
   const dimensions = pdfPageDimensions(page);
   const width = dimensions.width * 4 / 3 * zoom;
   const height = dimensions.height * 4 / 3 * zoom;
   const pixelRatio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  const requiredSide = Math.min(8192, Math.max(1600, Math.ceil(Math.max(width, height) * Math.min(pixelRatio, 2) / 800) * 800));
+  const requiredSide = Math.min(8192, Math.max(2400, Math.ceil(Math.max(width, height) * pixelRatio / 800) * 800));
   const settingsKey = JSON.stringify(settings);
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), { root: viewport.current, rootMargin: "300px" });
     if (element.current) observer.observe(element.current);
     return () => observer.disconnect();
   }, [viewport]);
-  useEffect(() => { setPreview(null); }, [page.file, page.page, settingsKey]);
+  useEffect(() => { setPreview(null); setFailed(false); }, [page.file, page.page, settingsKey]);
   useEffect(() => {
-    if (!nearby) { setPreview(null); return; }
+    if (!nearby) { setPreview(null); setFailed(false); return; }
     if (preview && preview.side >= requiredSide) return;
     const request = new AbortController();
-    // Avoid repeatedly uploading and rendering the source during wheel gestures.
-    const timer = window.setTimeout(() => {
-      previewPdfSource(page.file, request.signal, page.page, JSON.parse(settingsKey), requiredSide)
-        .then((result) => { if (!request.signal.aborted) setPreview({ src: result[0].preview, side: requiredSide }); })
-        .catch(() => { /* Keep the previous raster if a detailed render fails. */ });
-    }, 150);
-    return () => { clearTimeout(timer); request.abort(); };
+    setFailed(false);
+    async function renderDetail() {
+      try {
+        const [result] = await previewPdfSource(page.file, request.signal, page.page, JSON.parse(settingsKey), requiredSide);
+        if (request.signal.aborted) return;
+        const raster = new Image();
+        raster.src = result.preview;
+        await raster.decode();
+        if (!request.signal.aborted) setPreview({ src: result.preview, side: requiredSide });
+      } catch {
+        if (!request.signal.aborted) setFailed(true);
+      }
+    }
+    // Start the first detail immediately, then debounce resolution upgrades during zoom.
+    const timer = preview ? window.setTimeout(() => void renderDetail(), 150) : undefined;
+    if (!preview) void renderDetail();
+    return () => { window.clearTimeout(timer); request.abort(); };
   }, [nearby, page.file, page.page, settingsKey, requiredSide, preview]);
   return <div ref={element} style={{ width, height }} className={cn("relative overflow-hidden bg-white shadow-md ring-1 ring-black/10", !page.included && "opacity-50", marked && "ring-2 ring-blue-500")}>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={preview?.src ?? page.preview} alt={t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 })} draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none" data-testid="pdf-preview-page-image" style={{ width: page.width * 4 / 3 * zoom, height: page.height * 4 / 3 * zoom, transform: `translate(-50%, -50%) rotate(${page.rotation}deg)` }} />
+    {preview ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={preview.src} alt={t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 })} draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none" data-testid="pdf-preview-page-image" style={{ width: page.width * 4 / 3 * zoom, height: page.height * 4 / 3 * zoom, transform: `translate(-50%, -50%) rotate(${page.rotation}deg)` }} />
+    ) : nearby && (
+      <div role={failed ? "alert" : "status"} data-testid="pdf-detail-loading" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 p-3 text-center text-sm text-slate-700">
+        {!failed && <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />}
+        {t(failed ? "pdfWorkspace.failed" : "pdfWorkspace.refreshPreview")}
+      </div>
+    )}
   </div>;
 }

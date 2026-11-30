@@ -56,7 +56,9 @@ class PdfWorkspaceService:
                     with closing(page.render(scale=scale)) as bitmap:
                         with bitmap.to_pil() as image:
                             with BytesIO() as buffer:
-                                image.convert("RGB").save(buffer, format="JPEG", quality=85 if page_index is None else 95)
+                                encoding = {"quality": 85} if page_index is None else {"quality": 95, "subsampling": 0}
+                                with image.convert("RGB") as rgb:
+                                    rgb.save(buffer, format="JPEG", **encoding)
                                 preview = base64.b64encode(buffer.getvalue()).decode("ascii")
                     previews.append({
                         **source_map[index],
@@ -125,7 +127,7 @@ class PdfWorkspaceService:
         converter = PdfConverter(
             Logger(), pdf_preset=options.preset, pdf_scale=options.scale,
             pdf_margin_mm=options.margin_mm, pdf_paginate=options.paginate,
-            pdf_quality=options.quality,
+            pdf_quality=options.quality, lossless=detail_page is not None,
         )
         prepared = stack.enter_context(pdfium.PdfDocument.new())
 
@@ -141,7 +143,7 @@ class PdfWorkspaceService:
         if detail_page is not None:
             # Viewer resolution is independent of the export quality setting.
             # Never downsample a detailed source back to the 96/220 DPI preset.
-            converter.quality = replace(converter.quality, dpi=10000, jpeg_quality=95, original_max_dimension=None)
+            converter.quality = replace(converter.quality, dpi=10000, original_max_dimension=None)
 
         def append_image(image, original_size, source_page=0):
             # Reject excessive pagination before the converter allocates pages.

@@ -41,6 +41,8 @@ class PdfConverter(BaseImageConverter):
         pdf_margin_mm: float | None = None,
         pdf_paginate: bool = False,
         pdf_quality: PdfQuality = PdfQuality.HIGH,
+        *,
+        lossless: bool = False,
     ):
         super().__init__(logger)
         self.pdf_preset = pdf_preset
@@ -48,6 +50,7 @@ class PdfConverter(BaseImageConverter):
         self.pdf_margin_mm = pdf_margin_mm
         self.pdf_paginate = pdf_paginate
         self.quality = pdf_quality.preset
+        self.lossless = lossless
 
     def encode_to_bytes(self, image_data: bytes) -> bytes:
         with Image.open(BytesIO(image_data)) as img:
@@ -158,6 +161,10 @@ class PdfConverter(BaseImageConverter):
         h: float,
         return_bytes: bool = True,
     ) -> bytes:
+        if self.lossless:
+            pdf.image(img, x=x, y=y, w=w, h=h)
+            return self._output_pdf(pdf) if return_bytes else b""
+
         tmp_path = None
         try:
             with NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:

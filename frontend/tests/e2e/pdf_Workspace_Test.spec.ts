@@ -611,8 +611,23 @@ test("hiding excluded pages previews only the result and restores pages without 
 test("Ctrl+wheel zooms sharp source detail and dragging pans with a hand cursor", async ({ page }, info) => {
   await start(page);
   await openFiles(page, [await pdfFile("sharp-zoom.pdf", [[595, 842], [595, 842]])]);
+  let releaseDetail!: () => void;
+  const holdDetail = new Promise<void>((resolve) => { releaseDetail = resolve; });
+  await page.route("**/api/v1/pdf/preview", async (route) => {
+    await holdDetail;
+    await route.fallback();
+  }, { times: 1 });
   await page.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
+  const detail = viewer.getByTestId("pdf-preview-sheet").first();
+  const raster = detail.getByTestId("pdf-preview-page-image");
+  try {
+    await expect(detail.getByTestId("pdf-detail-loading")).toBeVisible();
+    await expect(raster).toHaveCount(0);
+  } finally {
+    releaseDetail();
+  }
+  await expect.poll(() => raster.evaluate((image) => (image as HTMLImageElement).naturalHeight)).toBeGreaterThanOrEqual(2400);
   const zoom = viewer.getByRole("spinbutton", { name: "Zoom level", exact: true });
   const viewport = viewer.getByTestId("pdf-preview-scroll");
   await zoom.fill("100"); await zoom.press("Enter");

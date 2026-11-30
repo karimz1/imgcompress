@@ -45,7 +45,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 - Provide percentage zoom up to 400%, plus fit page and fit width. Zoomed pages must scroll instead of remaining constrained inside a fixed image box.
 - Display actual output paper formats such as A4/Letter, orientation and dimensions. This is a paper-size label, not an AI classification.
 - Fetch detailed rasters only near the viewport and bound preview resolution and memory.
-- Detailed zoom previews rerender the requested original PDF sheet at the needed resolution rather than enlarging its thumbnail or export-quality raster. Keep export DPI unchanged. Debounce zoom requests, retain the last raster while loading, release offscreen detail, and cap previews at 8192 pixels per side and 40 million pixels.
+- Detailed zoom previews rerender the requested original PDF sheet at the needed resolution rather than enlarging its thumbnail or export-quality raster. Keep export DPI unchanged. Start a high-resolution render when a full-size sheet nears the viewport and show a loading indicator until its detail is decoded. Debounce later zoom requests, retain the last detailed raster while loading, release offscreen detail, and cap previews at 8192 pixels per side and 40 million pixels.
 
 ## Raster export and OCR
 
