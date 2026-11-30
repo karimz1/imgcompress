@@ -3,7 +3,6 @@ from io import BytesIO
 
 import pypdfium2 as pdfium
 import pytest
-from flask import Flask
 from fpdf import FPDF
 from PIL import Image
 from werkzeug.datastructures import FileStorage
@@ -129,20 +128,19 @@ def test_preview_rejects_over_page_limit(monkeypatch):
 
 
 def test_workspace_routes_validate_requests_and_return_pdf():
-    from backend.image_converter.presentation.web.routes import api_blueprint
+    from backend.image_converter.presentation.web.server import app
 
-    app = Flask(__name__)
-    app.register_blueprint(api_blueprint, url_prefix="/api")
     client = app.test_client()
-    assert client.post("/api/pdf/preview").status_code == 400
-    assert client.post("/api/pdf/preview", data={"page": "abc"}).status_code == 400
-    assert client.post("/api/pdf/merge", data={"pages": "bad json"}).status_code == 400
-    assert client.post("/api/pdf/merge", data={"pages": "[]"}).status_code == 400
-    preview = client.post("/api/pdf/preview", data={"file": (BytesIO(pdf_bytes("A", "B")), "test.pdf")})
+    client.environ_base["HTTP_SEC_FETCH_SITE"] = "same-origin"
+    assert client.post("/api/v1/pdf/preview").status_code == 400
+    assert client.post("/api/v1/pdf/preview", data={"page": "abc"}).status_code == 400
+    assert client.post("/api/v1/pdf/merge", data={"pages": "bad json"}).status_code == 400
+    assert client.post("/api/v1/pdf/merge", data={"pages": "[]"}).status_code == 400
+    preview = client.post("/api/v1/pdf/preview", data={"file": (BytesIO(pdf_bytes("A", "B")), "test.pdf")})
     assert preview.status_code == 200
     assert len(preview.json["pages"]) == 2
     assert preview.headers["Cache-Control"] == "no-store"
-    response = client.post("/api/pdf/merge", data={
+    response = client.post("/api/v1/pdf/merge", data={
         "files": (BytesIO(pdf_bytes("A", "B")), "test.pdf"),
         "pages": '[{"source":0,"page":1}]',
     })

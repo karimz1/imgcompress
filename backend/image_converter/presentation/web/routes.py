@@ -385,6 +385,54 @@ def edit():
     return jsonify({"crop": crop, "preview": "data:image/png;base64," + base64.b64encode(png).decode("ascii")})
 
 
+@api_blueprint.route("/pdf/preview", methods=["POST"])
+def pdf_workspace_preview():
+    try:
+        page = request.form.get("page")
+        if page is not None:
+            try:
+                page = int(page)
+            except ValueError:
+                raise PdfWorkspaceError("Invalid page number.") from None
+        options = PdfWorkspaceSettings.from_form(request.form)
+        try:
+            side = int(request.form.get("side", "1600"))
+        except ValueError:
+            raise PdfWorkspaceError("Invalid preview size.") from None
+        result = pdf_workspace_service.preview(request.files.get("file"), page, options, side)
+    except ValueError as cause:
+        return error(400, str(cause))
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@api_blueprint.route("/pdf/merge", methods=["POST"])
+def pdf_workspace_merge():
+    try:
+        try:
+            pages = json.loads(request.form.get("pages", "null"))
+        except (ValueError, TypeError):
+            raise PdfWorkspaceError("Invalid page selection.") from None
+        options = PdfWorkspaceSettings.from_form(request.form)
+        buffer = pdf_workspace_service.merge(
+            request.files.getlist("files"), pages, options,
+            ocr=request.form.get("ocr") == "true", language=request.form.get("ocr_language"),
+        )
+    except ValueError as cause:
+        return error(400, str(cause))
+    response = send_file(buffer, mimetype="application/pdf", as_attachment=True, download_name="merged.pdf")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@api_blueprint.route("/pdf/ocr", methods=["GET"])
+def pdf_workspace_ocr_status():
+    response = jsonify(pdf_workspace_service.ocr.status())
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @api_blueprint.route("/editor/assets", methods=["POST"])
 def upload_editor_asset():
     """Stores a background or layer picture once for this editor session."""

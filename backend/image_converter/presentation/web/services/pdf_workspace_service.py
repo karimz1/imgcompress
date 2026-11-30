@@ -86,7 +86,7 @@ class PdfWorkspaceService:
             status = self.ocr.status()
             if not status["available"]:
                 raise PdfWorkspaceError("OCR is not installed. Install Tesseract and its language data, then try again.")
-            if language not in status["languages"]:
+            if language != "auto" and language not in status["languages"]:
                 raise PdfWorkspaceError("Choose an installed OCR language.")
 
         with PDFIUM_LOCK, ExitStack() as stack:
@@ -101,12 +101,12 @@ class PdfWorkspaceService:
                 index = item["page"]
                 if index >= len(document):
                     raise PdfWorkspaceError("A selected page does not exist in its source file.")
+                rotation = item.get("rotation", 0)
                 if ocr:
-                    self._append_ocr_page(document, index, output, language, pdfium)
+                    self._append_ocr_page(document, index, output, language, status["languages"], rotation, pdfium)
                 else:
                     output.import_pages(document, pages=[index])
-                rotation = item.get("rotation", 0)
-                if rotation:
+                if rotation and not ocr:
                     with closing(output[len(output) - 1]) as page:
                         page.set_rotation((page.get_rotation() + rotation) % 360)
             buffer = BytesIO()
@@ -221,16 +221,19 @@ class PdfWorkspaceService:
             raise PdfWorkspaceError(f"Each source must contain between 1 and {MAX_PAGES} pages.")
         return prepared
 
-    def _append_ocr_page(self, document, index, output, language, pdfium):
+    def _append_ocr_page(self, document, index, output, language, languages, rotation, pdfium):
         # Only newly rendered pixels enter OCR. No source objects or metadata are reused.
         with closing(document[index]) as page:
             width, height = page.get_size()
             scale = min(300 / 72, 16000 / max(width, height), sqrt(40_000_000 / (width * height)))
-            with closing(page.render(scale=scale)) as bitmap, bitmap.to_pil() as image:
+            with closing(page.render(scale=scale, rotation=rotation)) as bitmap, bitmap.to_pil() as image:
                 try:
-                    data = self.ocr.recognize(image, language, dpi=max(1, round(scale * 72)))
+                    selected_language = self.ocr.detect_language(image, languages) if language == "auto" else language
+                    data = self.ocr.recognize(image, selected_language, dpi=max(1, round(scale * 72)))
                 except PdfOcrError as error:
                     raise PdfWorkspaceError(str(error)) from error
+        if rotation % 180:
+            width, height = height, width
         with pdfium.PdfDocument(data) as recognized:
             if len(recognized) != 1:
                 raise PdfWorkspaceError("OCR returned an unexpected page count.")

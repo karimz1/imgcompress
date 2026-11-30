@@ -42,9 +42,44 @@ class PdfOcr:
             )
             languages = [line.strip() for line in result.stdout.splitlines()
                          if re.fullmatch(r"[a-zA-Z0-9_/-]+", line.strip()) and line.strip() != "osd"]
+            configured = os.environ.get("IMGCOMPRESS_OCR_LANGUAGES")
+            if configured:
+                languages = [code for code in dict.fromkeys(configured.split()) if code in languages]
             return {"available": bool(languages), "languages": languages}
         except (OSError, subprocess.SubprocessError):
             return {"available": False, "languages": []}
+
+    def detect_language(self, image, languages):
+        """Choose the model with the best word confidence on a bounded pixel sample."""
+        if len(languages) == 1:
+            return languages[0]
+        executable = self.executable()
+        with image.copy() as sample, BytesIO() as buffer:
+            sample.thumbnail((1600, 1600))
+            sample.save(buffer, format="PNG")
+            pixels = buffer.getvalue()
+
+        def score(language):
+            try:
+                result = subprocess.run(
+                    [executable, "stdin", "stdout", "-l", language, "--dpi", "150", "tsv"],
+                    input=pixels, capture_output=True, timeout=12, check=True,
+                    **self._process_options(),
+                )
+            except (OSError, subprocess.SubprocessError):
+                return -1
+            words = []
+            for row in result.stdout.decode("utf-8", errors="replace").splitlines()[1:]:
+                fields = row.split("\t", 11)
+                if len(fields) == 12 and fields[0] == "5" and fields[11].strip():
+                    words.append((float(fields[10]), len(fields[11].strip())))
+            if not words:
+                return -1
+            # Reward confident recognition without letting verbose garbage dominate.
+            characters = sum(length for _, length in words)
+            return sum(max(0, confidence) * length for confidence, length in words) / max(12, characters)
+
+        return max(languages, key=score)
 
     def recognize(self, image, language, dpi=300):
         executable = self.executable()

@@ -140,12 +140,12 @@ test("keeps valid pages after a bad import and permits retrying a failed export"
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(1);
   await page.getByTestId("pdf-workspace-input").setInputFiles(await pdfFile("valid.pdf", [[300, 400]]));
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(2);
-  await page.route("**/api/pdf/merge", (route) => route.fulfill({ status: 500, json: { error: "Please retry" } }));
+  await page.route("**/api/v1/pdf/merge", (route) => route.fulfill({ status: 500, json: { error: "Please retry" } }));
   await page.getByTestId("pdf-workspace-save").click();
   await page.getByTestId("pdf-create-saved").click();
   await expect(page.getByTestId("pdf-export-error")).toContainText("Please retry");
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("2 pages");
-  await page.unroute("**/api/pdf/merge");
+  await page.unroute("**/api/v1/pdf/merge");
   await createSavedPdf(page);
   const downloading = page.waitForEvent("download");
   await page.getByTestId("drawer-local-pdf-download").click();
@@ -225,16 +225,44 @@ test("normal PDF preview uses page format, margins, quality and pagination, whil
   await expect(page.getByTestId("pdf-workspace-settings")).toContainText("Original page sizes");
 });
 
+test("workspace paper settings refresh the preview and preserve edits for export", async ({ page }) => {
+  await start(page);
+  await page.locator("#pdfPreset").click();
+  await page.getByRole("option", { name: "A4 Portrait", exact: true }).click();
+  await openFiles(page, [await pdfFile("layout.pdf", [[300, 400], [320, 420], [340, 440]])], false);
+  const workspace = page.getByTestId("pdf-workspace");
+  const cards = workspace.getByTestId("pdf-workspace-page");
+  await expect(cards).toHaveCount(3);
+  await cards.first().getByRole("checkbox").uncheck();
+  await cards.nth(1).getByRole("button", { name: /^Delete/ }).click();
+  await cards.last().getByRole("button", { name: /^Rotate/ }).click();
+  await workspace.locator("summary").filter({ hasText: "Output settings" }).click();
+  await workspace.getByTestId("pdf-workspace-preset").selectOption("letter-portrait");
+  await workspace.getByTestId("pdf-workspace-refresh").click();
+  await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("Letter Portrait");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByRole("checkbox")).not.toBeChecked();
+  const download = await createFromEditor(page);
+  const result = await PDFDocument.load(await readFile((await download.path())!));
+  expect(result.getPageCount()).toBe(1);
+  expect(result.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+  expect(result.getPage(0).getRotation().angle).toBe(90);
+  await page.getByTestId("compressed-files-drawer-close-btn").click();
+  await expect(page.locator("#pdfPreset")).toContainText("Letter Portrait");
+});
+
 test("optional OCR sends the selected installed language and retains pages on failure", async ({ page }) => {
   await start(page);
-  await page.route("**/api/pdf/ocr", (route) => route.fulfill({ json: { available: true, languages: ["deu", "eng"] } }));
+  await page.route("**/api/v1/pdf/ocr", (route) => route.fulfill({ json: { available: true, languages: ["deu", "eng"] } }));
   await openFiles(page, [await imageFile()]);
   const workspace = page.getByTestId("pdf-workspace");
   const ocr = workspace.getByRole("checkbox", { name: "Recognize text (OCR)", exact: true });
   await expect(ocr).toBeEnabled();
   await ocr.check();
-  await workspace.getByLabel("OCR language", { exact: true }).selectOption("deu");
-  await page.route("**/api/pdf/merge", async (route) => {
+  const language = workspace.getByLabel("OCR language", { exact: true });
+  await expect(language).toHaveValue("auto");
+  await language.selectOption("deu");
+  await page.route("**/api/v1/pdf/merge", async (route) => {
     const body = route.request().postDataBuffer()!.toString();
     expect(body).toContain('name="ocr"\r\n\r\ntrue');
     expect(body).toContain('name="ocr_language"\r\n\r\ndeu');
@@ -300,7 +328,7 @@ test("selection applies in the main panel and the drawer contains only finished 
   await cards.nth(1).getByRole("checkbox").uncheck();
   await workspace.getByLabel("File name", { exact: true }).fill("my-selection");
   let exports = 0;
-  page.on("request", (request) => { if (request.url().endsWith("/api/pdf/merge")) exports++; });
+  page.on("request", (request) => { if (request.url().endsWith("/api/v1/pdf/merge")) exports++; });
   await page.getByTestId("pdf-workspace-save").click();
   await expect(workspace).not.toBeVisible();
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("2 pages");
@@ -324,7 +352,7 @@ test("selection applies in the main panel and the drawer contains only finished 
 
 test("normal conversion uses the applied selection and OCR starts unchecked and unfocused", async ({ page }) => {
   await start(page);
-  await page.route("**/api/pdf/ocr", (route) => route.fulfill({ json: { available: true, languages: ["eng"] } }));
+  await page.route("**/api/v1/pdf/ocr", (route) => route.fulfill({ json: { available: true, languages: ["eng"] } }));
   await openFiles(page, [await pdfFile("selection.pdf", [[300, 400], [320, 420]])], false);
   const workspace = page.getByTestId("pdf-workspace");
   const ocr = workspace.getByRole("checkbox", { name: "Recognize text (OCR)", exact: true });
@@ -409,12 +437,12 @@ test("a network failure leaves the applied selection intact and can be retried",
   const workspace = page.getByTestId("pdf-workspace");
   await workspace.getByTestId("pdf-workspace-page").last().getByRole("checkbox").uncheck();
   await workspace.getByTestId("dialog-close").click();
-  await page.route("**/api/pdf/merge", (route) => route.abort("failed"));
+  await page.route("**/api/v1/pdf/merge", (route) => route.abort("failed"));
   await page.getByTestId("convert-btn").click();
   await expect(page.getByTestId("pdf-export-error")).toBeVisible();
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("1 pages");
   await expect(page.getByTestId("pdf-workspace-open")).toBeVisible();
-  await page.unroute("**/api/pdf/merge");
+  await page.unroute("**/api/v1/pdf/merge");
   await createSavedPdf(page);
   await expect(page.getByTestId("drawer-local-pdf")).toHaveCount(1);
   await page.getByTestId("compressed-files-drawer-close-btn").click();
@@ -440,10 +468,14 @@ test("the upload list and workspace share added and removed sources in both PDF 
   await expect(page.getByTestId("dropzone-added-file").last()).toHaveText("added-in-editor.png");
   await page.getByRole("tab", { name: "Convert", exact: true }).click();
   await expect(page.getByTestId("dropzone-added-file")).toHaveCount(2);
-  await page.getByTestId("dropzone-added-file-wrapper").filter({ hasText: "added-in-editor.png" }).getByTestId("dropzone-remove-file-btn").click();
-  await expect(page.getByTestId("pdf-selection-summary")).toContainText("1 pages");
   await page.getByTestId("pdf-workspace-open").click();
+  await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(2);
+  await workspace.locator("summary").filter({ hasText: "Files to convert" }).click();
+  await workspace.getByRole("button", { name: "Remove added-in-editor.png" }).click();
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(1);
+  await workspace.getByTestId("dialog-close").click();
+  await expect(page.getByTestId("dropzone-added-file")).toHaveCount(1);
+  await expect(page.getByTestId("pdf-selection-summary")).toContainText("1 pages");
 });
 
 test("zoomed preview checkboxes immediately update the editor selection", async ({ page }) => {

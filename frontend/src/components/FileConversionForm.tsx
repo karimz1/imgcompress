@@ -430,7 +430,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
                     size="sm"
                     type="button"
                     disabled={isLoading}
-                    onClick={() => removeFile(fileKey)}
+                    onClick={() => removeFile(file)}
                     data-testid="dropzone-remove-file-btn"
                   >
                     {t("form.filesList.removeButton")}
@@ -1254,7 +1254,14 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
 
       {renderDropZone}
 
-      <PdfWorkspace files={files} onAddFiles={onAddFiles} disabled={isLoading} savedSelection={savedPdfSelection} clearRequest={pdfClearRequest} onClearSelection={onClearPdfSelection} onSaveSelection={onSavePdfSelection} visible={outputFormat === "pdf" && files.length > 0} settings={workspaceSettings} />
+      <PdfWorkspace files={files} onAddFiles={onAddFiles} onRemoveFile={removeFile} disabled={isLoading} savedSelection={savedPdfSelection} clearRequest={pdfClearRequest} onClearSelection={onClearPdfSelection} onSaveSelection={onSavePdfSelection} visible={outputFormat === "pdf" && files.length > 0} settings={workspaceSettings} onChangeSettings={(next) => {
+        if (!next.apply_layout) return;
+        setPdfPreset(next.pdf_preset);
+        setPdfScale(next.pdf_scale);
+        setPdfMarginMm(next.pdf_margin_mm);
+        setPdfPaginate(next.pdf_paginate);
+        setPdfQuality(toPdfQualityOption(next.pdf_quality));
+      }} />
       {outputFormat === "pdf" && pdfError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300" data-testid="pdf-export-error">{pdfError}</p>}
       {pdfMergeActive && savedPdfSelection && <Button type="button" disabled={isLoading || emptyPdfSelection} onClick={() => onExportSavedPdf(workspaceSettings)} data-testid="pdf-create-saved">{t("pdfWorkspace.createPdf")}</Button>}
 

@@ -112,6 +112,9 @@ _WHEN = {
     "(see `notifications_enabled` in GET /info).",
     "claimJob": "Use on another device that opened a notification link `/r/{job_id}/{share_token}`: "
     "both values come from that link.",
+    "pdfPreview": "Use before PDF export to get the prepared page order and thumbnails.",
+    "pdfMerge": "Use after choosing the order, inclusion and rotation of the prepared pages.",
+    "pdfOcrStatus": "Check installed models before offering OCR in a PDF editor.",
     "preview": "Use to show or crop any input (PSD, HEIC, RAW and more) as PNG before editing. Nothing to call before.",
     "edit": "Use to crop or fit one image, with backgrounds, text and picture layers. Pictures for layers "
     "come from POST /editor/assets first.",
@@ -348,6 +351,10 @@ def _spec_urls(script_root: str = "") -> tuple[str, str, str, str]:
 
 def _paths(base: str, keyed: bool = True) -> dict:
     auth = ' \\\n  -H "Authorization: Bearer $PUBLIC_API_KEY"' if keyed else ""
+    pdf_layout = (options.PDF_PRESET, options.PDF_SCALE, options.PDF_MARGIN_MM,
+                  options.PDF_PAGINATE, options.PDF_QUALITY)
+    apply_layout = {"type": "boolean", "default": False, "description": "Apply the PDF layout fields."}
+    binary_file = {"type": "string", "format": "binary"}
     return {
         "/health": {"get": {
             "tags": ["Health"], "operationId": "health", "security": [],
@@ -538,6 +545,48 @@ def _paths(base: str, keyed: bool = True) -> dict:
             "description": "Built per request and never stored, so nobody else can fetch it.",
             "parameters": [_JOB_ID, _JOB_TOKEN],
             "responses": {"200": _binary("ZIP of all results.", ("application/zip",)), **_errors(404)},
+        }},
+        "/pdf/preview": {"post": {
+            "tags": ["Editor"], "operationId": "pdfPreview", "summary": "Preview PDF workspace pages",
+            "description": "Returns JPEG data URLs and page dimensions in points. The page and source_page "
+            "indices and generated part numbers are zero-based.",
+            "requestBody": _form(pdf_layout, required=("file",), extra={
+                "file": {**binary_file, "description": "The PDF or image to preview."}, "apply_layout": apply_layout,
+                "page": {"type": "integer", "minimum": 0, "description": "Render only this prepared page in detail."},
+                "side": {"type": "integer", "minimum": 128, "maximum": 8192, "default": 1600,
+                         "description": "Maximum side length of the detailed raster in pixels."},
+            }),
+            "responses": {"200": {"description": "Prepared PDF workspace pages.", "content": _json({
+                "type": "object", "required": ["pages", "count"], "properties": {
+                    "count": {"type": "integer"},
+                    "pages": {"type": "array", "items": {"type": "object", "properties": {
+                        "page": {"type": "integer"}, "source_page": {"type": "integer"}, "part": {"type": "integer"},
+                        "width": {"type": "number"}, "height": {"type": "number"}, "preview": {"type": "string"},
+                    }}},
+                },
+            })}, **_errors(400, 413)},
+        }},
+        "/pdf/merge": {"post": {
+            "tags": ["Editor"], "operationId": "pdfMerge", "summary": "Create a PDF from selected pages",
+            "description": "Builds a new PDF from rasterized pages in the supplied order. Optional OCR reads those pixels.",
+            "requestBody": _form(pdf_layout, required=("files", "pages"), extra={
+                "files": {"type": "array", "items": binary_file, "description": "Sources in the order referenced by pages."},
+                "apply_layout": apply_layout,
+                "pages": {"type": "string", "description": "JSON array of {source, page, rotation} objects. "
+                          "Indices are zero-based and rotation is 0, 90, 180 or 270 clockwise."},
+                "ocr": {"type": "boolean", "default": False, "description": "Add a searchable text layer."},
+                "ocr_language": {"type": "string", "description": "An installed Tesseract language code or auto."},
+            }),
+            "responses": {"200": _binary("Assembled PDF.", ("application/pdf",)), **_errors(400, 413)},
+        }},
+        "/pdf/ocr": {"get": {
+            "tags": ["Editor"], "operationId": "pdfOcrStatus", "summary": "List available OCR languages",
+            "description": "Reports installed and enabled local Tesseract models.",
+            "responses": {"200": {"description": "Local OCR availability.", "content": _json({
+                "type": "object", "required": ["available", "languages"], "properties": {
+                    "available": {"type": "boolean"}, "languages": {"type": "array", "items": {"type": "string"}},
+                },
+            })}},
         }},
         "/preview": {"post": {
             "tags": ["Editor"], "operationId": "preview",

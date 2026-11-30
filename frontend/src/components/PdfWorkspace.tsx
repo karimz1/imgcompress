@@ -7,29 +7,35 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { usePdfPageSort } from "@/components/pdf-workspace/usePdfPageSort";
+import { PdfLayoutSettings } from "@/components/pdf-workspace/PdfLayoutSettings";
 import { PdfDocumentPreview } from "@/components/pdf-workspace/PdfDocumentPreview";
 import { cn } from "@/lib/utils";
+import { fileKeyOf } from "@/lib/folderPath";
 import { formatUploadLimit, maxUploadBytes } from "@/lib/uploadLimit";
 import { preparePdfSelection, movePdfPage, PDF_WORKSPACE_ACCEPT, PDF_WORKSPACE_MAX_PAGES, previewPdfSource, type SavedPdfSelection, type WorkspacePage, type PdfWorkspaceSettings } from "@/lib/pdfWorkspace";
 
 interface PdfWorkspaceProps {
   files: File[];
   onAddFiles: (files: File[]) => void;
+  onRemoveFile: (file: File) => void;
   disabled: boolean;
   visible: boolean;
   settings: PdfWorkspaceSettings;
+  onChangeSettings: (settings: PdfWorkspaceSettings) => void;
   savedSelection?: SavedPdfSelection | null;
   clearRequest?: number;
   onClearSelection: () => void;
   onSaveSelection: (selection: SavedPdfSelection) => void;
 }
 
-export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: formSettings, savedSelection, clearRequest = 0, onClearSelection, onSaveSelection }: PdfWorkspaceProps) {
+export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visible, settings: formSettings, onChangeSettings, savedSelection, clearRequest = 0, onClearSelection, onSaveSelection }: PdfWorkspaceProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(formSettings);
+  const [draftSettings, setDraftSettings] = useState(formSettings);
   const [pages, setPages] = useState<WorkspacePage[]>([]);
-  const [removed, setRemoved] = useState<WorkspacePage[] | null>(null);
+  const [deletedPages, setDeletedPages] = useState<WorkspacePage[]>([]);
+  const [removed, setRemoved] = useState<{ pages: WorkspacePage[]; deletedPages: WorkspacePage[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +44,7 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
   const [zoom, setZoom] = useState<WorkspacePage | null>(null);
   const [ocr, setOcr] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<{ available: boolean; languages: string[] } | null>(null);
-  const [ocrLanguage, setOcrLanguage] = useState("");
+  const [ocrLanguage, setOcrLanguage] = useState("auto");
   const input = useRef<HTMLInputElement>(null);
   const workspaceTitle = useRef<HTMLHeadingElement>(null);
   const zoomTrigger = useRef<HTMLButtonElement | null>(null);
@@ -62,10 +68,9 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
 
   useEffect(() => {
     const sources = new Set(files);
-    setPages((current) => {
-      const retained = current.filter((page) => sources.has(page.file));
-      return retained.length === current.length ? current : retained;
-    });
+    const retain = (current: WorkspacePage[]) => current.filter((page) => sources.has(page.file));
+    setPages(retain);
+    setDeletedPages(retain);
     const retained = new Set([...imported.current].filter((file) => sources.has(file)));
     if (retained.size !== imported.current.size) setRemoved(null);
     imported.current = retained;
@@ -77,6 +82,7 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
     lastClearRequest.current = clearRequest;
     controller.current?.abort();
     setPages([]);
+    setDeletedPages([]);
     imported.current.clear();
     preparedSettings.current = "";
     setRemoved(null);
@@ -87,18 +93,17 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
   useEffect(() => {
     if (!open) return;
     const request = new AbortController();
-    fetch("/api/pdf/ocr", { signal: request.signal }).then(async (response) => {
+    fetch("/api/v1/pdf/ocr", { signal: request.signal }).then(async (response) => {
       if (!response.ok) throw new Error("OCR status unavailable");
       const status: { available: boolean; languages: string[] } = await response.json();
       setOcrStatus(status);
-      setOcrLanguage((previous) => status.languages.includes(previous) ? previous
-        : status.languages.includes(i18n.language.startsWith("de") ? "deu" : "eng") ? (i18n.language.startsWith("de") ? "deu" : "eng") : status.languages[0] ?? "");
+      setOcrLanguage((previous) => status.languages.includes(previous) ? previous : "auto");
       if (!status.available) setOcr(false);
     }).catch(() => { if (!request.signal.aborted) { setOcrStatus({ available: false, languages: [] }); setOcr(false); } });
     return () => request.abort();
-  }, [open, i18n.language]);
+  }, [open]);
 
-  async function addFiles(incoming: File[], reset = false, sourceSettings = settings, registerSources = false) {
+  async function addFiles(incoming: File[], existing = pages, sourceSettings = settings, registerSources = false) {
     const pending = incoming.filter((file) => !imported.current.has(file));
     if (importing.current || pending.length === 0) return;
     importing.current = true;
@@ -107,8 +112,8 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
     setRemoved(null);
     const request = new AbortController();
     controller.current = request;
-    let count = reset ? 0 : pages.length;
-    let size = reset ? 0 : [...new Set(pages.map((page) => page.file))].reduce((sum, file) => sum + file.size, 0);
+    let count = existing.length;
+    let size = [...new Set(existing.map((page) => page.file))].reduce((sum, file) => sum + file.size, 0);
     const errors: string[] = [];
     try {
       // Sequential imports keep previews ordered and bound decoder memory.
@@ -146,25 +151,44 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
     }
   }
 
-  async function openWorkspace() {
-    const nextSettingsKey = JSON.stringify(formSettings);
-    setOpen(true);
-    if (preparedSettings.current !== nextSettingsKey && pages.length > 0) {
-      importing.current = true; setBusy(true); setError(null); setProgress(t("pdfWorkspace.exporting"));
-      const request = new AbortController(); controller.current = request;
+  async function loadLayout(nextSettings: PdfWorkspaceSettings, updateForm = false) {
+    let existing = [...pages, ...deletedPages];
+    if (preparedSettings.current !== JSON.stringify(nextSettings) && existing.length) {
+      importing.current = true;
+      setBusy(true);
+      setError(null);
+      setProgress(t("pdfWorkspace.refreshPreview"));
+      const request = new AbortController();
+      controller.current = request;
       try {
-        const prepared = await preparePdfSelection(selectionSnapshot(), formSettings, request.signal);
+        const prepared = await preparePdfSelection(selectionSnapshot(), nextSettings, request.signal);
         if (request.signal.aborted) return;
-        const sources = new Set(currentFiles.current);
-        const retained = { ...prepared, pages: prepared.pages.filter((page) => sources.has(page.file)) };
-        setPages(retained.pages); setSettings(formSettings); preparedSettings.current = nextSettingsKey;
-        if (currentFiles.current.length) onSaveSelection(retained);
-      } catch (cause) { if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : t("pdfWorkspace.failed")); }
-      finally { importing.current = false; setBusy(false); setProgress(""); }
-      return;
+        const retain = (page: WorkspacePage) => currentFiles.current.includes(page.file);
+        const visiblePages = prepared.pages.filter(retain);
+        const deleted = (prepared.deletedPages ?? []).filter(retain);
+        setPages(visiblePages);
+        setDeletedPages(deleted);
+        existing = [...visiblePages, ...deleted];
+        setRemoved(null);
+      } catch (cause) {
+        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : t("pdfWorkspace.failed"));
+        return;
+      } finally {
+        importing.current = false;
+        setBusy(false);
+        setProgress("");
+      }
     }
-    preparedSettings.current = nextSettingsKey; setSettings(formSettings);
-    void addFiles(files, pages.length === 0, formSettings);
+    setSettings(nextSettings);
+    preparedSettings.current = JSON.stringify(nextSettings);
+    if (updateForm) onChangeSettings(nextSettings);
+    await addFiles(currentFiles.current, existing, nextSettings);
+  }
+
+  function openWorkspace() {
+    setOpen(true);
+    setDraftSettings(formSettings);
+    void loadLayout(formSettings);
   }
 
   function updatePages(update: (current: WorkspacePage[]) => WorkspacePage[]) {
@@ -172,11 +196,18 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
   }
 
   function selectionSnapshot(): SavedPdfSelection {
-    return { pages: pages.map((page) => ({ ...page })), settings: { ...settings }, filename, ocr, language: ocrLanguage };
+    return { pages, deletedPages, settings: { ...settings }, filename, ocr, language: ocrLanguage };
+  }
+
+  function deletePages(predicate: (page: WorkspacePage) => boolean) {
+    setRemoved({ pages, deletedPages });
+    setDeletedPages([...deletedPages, ...pages.filter(predicate).map((page) => ({ ...page, included: false }))]);
+    setPages(pages.filter((page) => !predicate(page)));
   }
 
   function closeWorkspace() {
-    if (!importing.current && (pages.length || removed)) onSaveSelection(selectionSnapshot());
+    if (importing.current) return;
+    if (pages.length || removed || imported.current.size) onSaveSelection(selectionSnapshot());
     setOpen(false);
   }
 
@@ -199,28 +230,38 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
           if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDropActive(true); }
         }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropActive(false); }} onDrop={(event) => {
           event.preventDefault(); setDropActive(false);
-          if (!busy && event.dataTransfer.files.length) void addFiles(Array.from(event.dataTransfer.files), false, settings, true);
+          if (!busy && event.dataTransfer.files.length) void addFiles(Array.from(event.dataTransfer.files), [...pages, ...deletedPages], settings, true);
         }}>
           <DialogHeader className="shrink-0 border-b px-5 pb-4 pt-5 pr-12 text-start">
             <DialogTitle ref={workspaceTitle} tabIndex={-1} className="outline-none">{t("pdfWorkspace.title")}</DialogTitle>
             <DialogDescription>{t("pdfWorkspace.description")}</DialogDescription>
-            <p className="text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{settings.apply_layout
-              ? `${t("pdfWorkspace.usingSettings")}: ${t(`form.pdfPreset.options.${({ "original": "original", "a4-auto": "a4Auto", "a4-portrait": "a4Portrait", "a4-landscape": "a4Landscape", "letter-auto": "letterAuto", "letter-portrait": "letterPortrait", "letter-landscape": "letterLandscape", "mobile-portrait": "mobilePortrait", "mobile-landscape": "mobileLandscape" } as Record<string, string>)[settings.pdf_preset]}`)} · ${t(`form.pdfQuality.options.${settings.pdf_quality}`)}${settings.pdf_preset !== "original" ? ` · ${settings.pdf_margin_mm || "10"} mm · ${t(`form.pdfScale.options.${settings.pdf_paginate ? "fit" : settings.pdf_scale}`)}${settings.pdf_paginate ? ` · ${t("form.pdfPaginate.label")}` : ""}` : ""}`
-              : t("pdfWorkspace.keepSizes")}</p>
+            {formSettings.apply_layout
+              ? <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={setDraftSettings} onApply={() => void loadLayout(draftSettings, true)} />
+              : <p className="text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{t("pdfWorkspace.keepSizes")}</p>}
           </DialogHeader>
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
             <input ref={input} type="file" multiple accept={PDF_WORKSPACE_ACCEPT} className="sr-only" aria-label={t("pdfWorkspace.add")} data-testid="pdf-workspace-input" disabled={busy} onChange={(event) => {
-              void addFiles(Array.from(event.target.files ?? []), false, settings, true); event.target.value = "";
+              void addFiles(Array.from(event.target.files ?? []), [...pages, ...deletedPages], settings, true); event.target.value = "";
             }} />
             <Button type="button" size="sm" disabled={busy} onClick={() => input.current?.click()}><Plus />{t("pdfWorkspace.add")}</Button>
             <Button type="button" size="sm" variant="outline" disabled={busy || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: true })))}>{t("pdfWorkspace.selectAll")}</Button>
             <Button type="button" size="sm" variant="outline" disabled={busy || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: false })))}>{t("pdfWorkspace.deselectAll")}</Button>
-            <Button type="button" size="sm" variant="ghost" disabled={busy || pages.length === selected.length} onClick={() => { setRemoved(pages); updatePages((current) => current.filter((page) => page.included)); }}><Trash2 />{t("pdfWorkspace.removeExcluded")}</Button>
-            {removed && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { updatePages(() => removed); setRemoved(null); }}><Undo2 />{t("pdfWorkspace.undo")}</Button>}
+            <Button type="button" size="sm" variant="ghost" disabled={busy || pages.length === selected.length} onClick={() => deletePages((page) => !page.included)}><Trash2 />{t("pdfWorkspace.removeExcluded")}</Button>
+            {removed && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setPages(removed.pages); setDeletedPages(removed.deletedPages); setRemoved(null); }}><Undo2 />{t("pdfWorkspace.undo")}</Button>}
             <span className="ms-auto text-sm text-muted-foreground" aria-live="polite" data-testid="pdf-workspace-count">{t("pdfWorkspace.summary", { selected: selected.length, total: pages.length })}</span>
           </div>
+          {files.length > 0 && <details className="shrink-0 border-b px-4 py-2 text-sm">
+            <summary className="cursor-pointer font-medium">{t("form.filesList.label")} ({files.length})</summary>
+            <ul className="mt-2 max-h-[18dvh] space-y-1 overflow-auto">
+              {files.map((file) => <li key={fileKeyOf(file)} className="flex items-center justify-between gap-2">
+                <span className="truncate" title={fileKeyOf(file)}>{fileKeyOf(file)}</span>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onRemoveFile(file)}
+                  aria-label={`${t("form.filesList.removeButton")} ${fileKeyOf(file)}`} data-testid="pdf-workspace-remove-source">{t("form.filesList.removeButton")}</Button>
+              </li>)}
+            </ul>
+          </details>}
           {busy && <p role="status" className="flex shrink-0 items-center gap-2 border-b bg-blue-500/5 px-5 py-3 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{progress}</p>}
-          {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
+          {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}<Button type="button" size="sm" variant="outline" className="ms-2" disabled={busy} onClick={() => void loadLayout(draftSettings, true)}>{t("pdfWorkspace.refreshPreview")}</Button></div>}
           <div ref={sort.scrollRef} className={cn("min-h-0 flex-1 overflow-auto overscroll-contain p-4", dropActive && "bg-blue-500/10 ring-2 ring-inset ring-blue-500")}>
             {!pages.length ? (
               <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center disabled:opacity-50">
@@ -248,7 +289,7 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
                         <img src={page.preview} alt={label} draggable={false} loading="lazy" className={cn("pointer-events-none h-full w-full object-contain p-2 transition-transform motion-reduce:transition-none", !page.included && "opacity-40")} style={{ transform: `rotate(${page.rotation}deg)`, scale: page.rotation % 180 ? "0.72" : "1" }} />
                         <div className="absolute bottom-2 right-2 flex gap-1">
                           <Button type="button" size="icon" variant="outline" className="h-9 w-9 border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50" aria-label={t("pdfWorkspace.preview", { name: label })} title={t("pdfWorkspace.preview", { name: label })} onClick={(event) => { zoomTrigger.current = event.currentTarget; setZoom(page); }}><ZoomIn /></Button>
-                          <Button type="button" size="icon" variant="outline" disabled={busy} className="h-9 w-9 border-red-200 bg-white text-red-600 shadow-sm hover:bg-red-50 hover:text-red-700" aria-label={t("crop.fit.layers.remove", { name: label })} title={t("crop.fit.layers.remove", { name: label })} onClick={() => { setRemoved(pages); updatePages((current) => current.filter((item) => item.id !== page.id)); }}><Trash2 /></Button>
+                          <Button type="button" size="icon" variant="outline" disabled={busy} className="h-9 w-9 border-red-200 bg-white text-red-600 shadow-sm hover:bg-red-50 hover:text-red-700" aria-label={t("crop.fit.layers.remove", { name: label })} title={t("crop.fit.layers.remove", { name: label })} onClick={() => deletePages((item) => item.id === page.id)}><Trash2 /></Button>
                         </div>
                       </div>
                       <p className="mt-2 truncate text-xs font-medium" title={page.file.name}>{page.file.name}</p>
@@ -268,8 +309,9 @@ export function PdfWorkspace({ files, onAddFiles, disabled, visible, settings: f
             <div className="flex w-full flex-wrap items-center gap-2 text-sm">
               <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={busy || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
               <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={busy || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
-              {ocr && <select aria-label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy} onChange={(event) => setOcrLanguage(event.target.value)} className="rounded border bg-background px-2 py-1">{ocrStatus?.languages.map((language) => <option key={language} value={language}>{languageName(language)}</option>)}</select>}
-              {!ocrStatus?.available && <span className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.ocrUnavailable")}</span>}
+              {ocr && <select aria-label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy} onChange={(event) => setOcrLanguage(event.target.value)} className="rounded border bg-background px-2 py-1"><option value="auto">{t("pdfWorkspace.ocrAuto")}</option>{ocrStatus?.languages.map((language) => <option key={language} value={language}>{languageName(language)}</option>)}</select>}
+              <a href="https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html" target="_blank" rel="noreferrer" className="text-xs underline underline-offset-2">{t("pdfWorkspace.ocrLanguagePacks")}</a>
+              {ocrStatus && !ocrStatus.available && <span className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.ocrUnavailable")}</span>}
             </div>
             <div className="ms-auto flex w-full items-center justify-end gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none"><label htmlFor="pdf-workspace-filename" className="sr-only">{t("pdfWorkspace.filename")}</label>

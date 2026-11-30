@@ -706,12 +706,13 @@ function HomePageContent() {
   }, [files]);
 
   const removeFile = useCallback((file: File) => {
-    const fileName = file.name;
+    const fileName = fileKeyOf(file);
     setFiles((prev) => prev.filter((f) => f !== file));
     setSavedPdf((current) => {
       if (!current) return current;
       const pages = current.pages.filter((page) => page.file !== file);
-      return pages.length === current.pages.length ? current : pages.length ? { ...current, pages } : null;
+      const deletedPages = (current.deletedPages ?? []).filter((page) => page.file !== file);
+      return pages.length || deletedPages.length ? { ...current, pages, deletedPages } : null;
     });
     setCrops((prev) => {
       if (!(fileName in prev)) return prev;

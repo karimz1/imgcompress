@@ -2,7 +2,9 @@ FROM ghcr.io/karimz1/devcontainer-image-only-for-devs:2026-11
 #FROM my-base-image
 
 # Install Python dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends libcairo2 tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu && \
+ARG IMGCOMPRESS_OCR_LANGUAGES="eng deu"
+RUN set --; for lang in $IMGCOMPRESS_OCR_LANGUAGES; do set -- "$@" "tesseract-ocr-$lang"; done; \
+    apt-get update && apt-get install -y --no-install-recommends libcairo2 tesseract-ocr "$@" && \
     rm -rf /var/lib/apt/lists/*
 COPY requirements-dev.txt .
 RUN pip install --upgrade pip && \

@@ -82,6 +82,7 @@ for binary in $SCAN_BINARIES; do
     copy_so_from_ldd "$binary"
 done
 
+if [ "$#" -gt 0 ]; then shift; fi
 echo "[extract_deps] Phase 2: Copying data files from packages..."
 # Only list packages that own DATA (fonts, CMaps, configs, executables).
 # Shared libraries are handled by Phase 1. libtesseract5 is also listed because
@@ -95,9 +96,7 @@ copy_data_from_packages \
     poppler-data \
     tesseract-ocr \
     libtesseract5 \
-    tesseract-ocr-eng \
-    tesseract-ocr-deu \
-    dumb-init
+    dumb-init "$@"
 
 # --list-langs succeeds without these files, but PDF OCR needs both at runtime.
 test -f "$TARGET_DIR/usr/share/tesseract-ocr/5/tessdata/configs/pdf"
