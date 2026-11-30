@@ -191,12 +191,12 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
   onReportCropError,
 }) => {
   const [confirmCropRemoveFor, setConfirmCropRemoveFor] = useState<string | null>(null);
-  const [pdfMode, setPdfMode] = useState<"convert" | "merge">("convert");
-  const pdfMergeActive = outputFormat === "pdf" && pdfMode === "merge" && files.length > 0;
   const workspaceSettings: PdfWorkspaceSettings = {
-    apply_layout: !pdfMergeActive, pdf_preset: pdfMergeActive ? "original" : pdfPreset,
-    pdf_scale: pdfMergeActive ? "fit" : pdfScale, pdf_margin_mm: pdfMergeActive ? "0" : pdfMarginMm,
-    pdf_paginate: !pdfMergeActive && pdfPaginate, pdf_quality: pdfMergeActive ? "high" : pdfQuality,
+    pdf_preset: pdfPreset,
+    pdf_scale: pdfScale,
+    pdf_margin_mm: pdfMarginMm,
+    pdf_paginate: pdfPaginate,
+    pdf_quality: pdfQuality,
   };
   const emptyPdfSelection = savedPdfSelection !== null && !savedPdfSelection.pages.some((page) => page.included);
   const { isDarkTheme } = useMountedTheme();
@@ -292,12 +292,12 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
         <div className="mt-2 space-y-1">
           <Label>{t("form.filesList.label")}</Label>
           {files.map((file, index) => {
-            const cropUnsupported = !pdfMergeActive && isCropUnsupportedFile(file, cropUnsupportedExtensions);
+            const cropUnsupported = isCropUnsupportedFile(file, cropUnsupportedExtensions);
             const cropable =
-              !pdfMergeActive && !cropUnsupported && isCropableFile(file, supportedExtensions);
+              !cropUnsupported && isCropableFile(file, supportedExtensions);
             const fileKey = fileKeyOf(file);
             const folder = keepFolders ? relativeDirOf(file) : "";
-            const savedCrop = !pdfMergeActive ? crops[fileKey] : undefined;
+            const savedCrop = crops[fileKey];
             const savedFit = outputFormat !== "pdf" ? savedCrop?.fit : undefined;
             const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "";
             return (
@@ -444,7 +444,6 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
       ),
     [
       files,
-      pdfMergeActive,
       isLoading,
       removeFile,
       filePillClass,
@@ -581,20 +580,6 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
         )}
       </div>
 
-      {outputFormat === "pdf" && <div role="tablist" aria-label={t("pdfWorkspace.mode")} className="grid grid-cols-2 gap-2" onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        const next = pdfMergeActive ? "convert" : files.length > 0 ? "merge" : "convert";
-        setPdfMode(next);
-        document.getElementById(`pdf-${next}-tab`)?.focus();
-      }}>
-        <Button type="button" role="tab" id="pdf-convert-tab" aria-selected={!pdfMergeActive} aria-controls="pdf-convert-panel" tabIndex={!pdfMergeActive ? 0 : -1} variant={!pdfMergeActive ? "default" : "outline"} disabled={isLoading} onClick={() => setPdfMode("convert")}>{t("pdfWorkspace.convertTab")}</Button>
-        <Button type="button" role="tab" id="pdf-merge-tab" aria-selected={pdfMergeActive} aria-controls="pdf-merge-panel" tabIndex={pdfMergeActive ? 0 : -1} variant={pdfMergeActive ? "default" : "outline"} disabled={isLoading || !files.length} onClick={() => setPdfMode("merge")}>{t("pdfWorkspace.mergeTab")}</Button>
-      </div>}
-
-      <div className="space-y-4" role={outputFormat === "pdf" ? "tabpanel" : undefined} id={pdfMergeActive ? "pdf-merge-panel" : "pdf-convert-panel"} aria-labelledby={outputFormat === "pdf" ? `pdf-${pdfMergeActive ? "merge" : "convert"}-tab` : undefined}>
-      {pdfMergeActive && <p className="text-sm text-muted-foreground">{t("pdfWorkspace.mergeHint")}</p>}
-      <div hidden={pdfMergeActive} className="space-y-4">
       {outputFormat === "pdf" && (
         <div className="space-y-1">
           <div className="flex items-center gap-1">
@@ -1250,13 +1235,11 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           </div>
         </div>
       )}
-      </div>
       {renderError}
 
       {renderDropZone}
 
       <PdfWorkspace files={files} onAddFiles={onAddFiles} onRemoveFile={removeFile} disabled={isLoading} savedSelection={savedPdfSelection} clearRequest={pdfClearRequest} onClearSelection={onClearPdfSelection} onSaveSelection={onSavePdfSelection} visible={outputFormat === "pdf" && files.length > 0} settings={workspaceSettings} onChangeSettings={(next) => {
-        if (!next.apply_layout) return;
         setPdfPreset(next.pdf_preset);
         setPdfScale(next.pdf_scale);
         setPdfMarginMm(next.pdf_margin_mm);
@@ -1264,13 +1247,12 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
         setPdfQuality(toPdfQualityOption(next.pdf_quality));
       }} />
       {outputFormat === "pdf" && pdfError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300" data-testid="pdf-export-error">{pdfError}</p>}
-      {pdfMergeActive && savedPdfSelection && <Button type="button" disabled={isLoading || emptyPdfSelection} onClick={() => onExportSavedPdf(workspaceSettings)} data-testid="pdf-create-saved">{t("pdfWorkspace.createPdf")}</Button>}
 
       {renderFilesList}
 
       {cropDialogNode}
 
-      {!pdfMergeActive && <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <Button
           type="submit"
           variant="default"
@@ -1299,7 +1281,6 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           <Trash className="h-4 w-4" />
           {t("form.buttons.clear")}
         </Button>
-      </div>}
       </div>
     </form>
   );

@@ -59,7 +59,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   const preparedSettings = useRef("");
   const draftMargin = Number(draftSettings.pdf_margin_mm || 10);
   const validLayout = draftSettings.pdf_preset === "original" || (draftMargin >= 0 && draftMargin <= 20);
-  const layoutPending = open && draftSettings.apply_layout && validLayout && !error
+  const layoutPending = open && validLayout && !error
     && JSON.stringify(draftSettings) !== JSON.stringify(settings);
   const editingLocked = busy || layoutPending;
   const selected = pages.filter((page) => page.included);
@@ -233,7 +233,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
 
   function closeWorkspace() {
     if (importing.current || layoutPending) return;
-    if (layoutEdited.current && settings.apply_layout) onChangeSettings(settings);
+    if (layoutEdited.current) onChangeSettings(settings);
     if (pages.length || removed || imported.current.size) onSaveSelection(selectionSnapshot());
     setOpen(false);
   }
@@ -244,7 +244,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
       {visible && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-500/25 bg-blue-500/5 p-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-medium"><FileStack className="h-5 w-5 shrink-0" />{t("pdfWorkspace.title")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t(formSettings.apply_layout ? "pdfWorkspace.layoutIntro" : "pdfWorkspace.intro")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("pdfWorkspace.layoutIntro")}</p>
           {savedSelection && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border bg-background/60 px-3 py-2" data-testid="pdf-selection-summary"><Check className="h-4 w-4 shrink-0" /><span className="text-sm font-medium">{t("pdfWorkspace.selectionSaved", { count: savedSelection.pages.filter((page) => page.included).length })}</span><Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={disabled || busy} onClick={onClearSelection} data-testid="pdf-selection-clear"><Trash2 />{t("pdfWorkspace.discardSelection")}</Button></div>}
         </div>
         <Button type="button" variant="outline" disabled={disabled || busy} onClick={openWorkspace} data-testid="pdf-workspace-open">{t("pdfWorkspace.open")}</Button>
@@ -262,9 +262,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
           <DialogHeader className="shrink-0 border-b px-5 pb-4 pt-5 pr-12 text-start">
             <DialogTitle ref={workspaceTitle} tabIndex={-1} className="outline-none">{t("pdfWorkspace.title")}</DialogTitle>
             <DialogDescription>{t("pdfWorkspace.description")}</DialogDescription>
-            {formSettings.apply_layout
-              ? <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={changeLayout} />
-              : <p className="text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{t("pdfWorkspace.keepSizes")}</p>}
+            <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={changeLayout} />
           </DialogHeader>
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
             <input ref={input} type="file" multiple accept={PDF_WORKSPACE_ACCEPT} className="sr-only" aria-label={t("pdfWorkspace.add")} data-testid="pdf-workspace-input" disabled={editingLocked} onChange={(event) => {

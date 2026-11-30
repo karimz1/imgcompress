@@ -37,10 +37,9 @@ async function start(page: Page) {
   await page.getByRole("option", { name: "PDF", exact: true }).click();
 }
 
-async function openFiles(page: Page, files: Awaited<ReturnType<typeof pdfFile>>[], merge = true) {
+async function openFiles(page: Page, files: Awaited<ReturnType<typeof pdfFile>>[]) {
   await page.getByTestId("dropzone-input").setInputFiles(files);
   await expect(page.getByTestId("dropzone-added-file")).toHaveCount(files.length);
-  if (merge) await page.getByRole("tab", { name: "Merge only", exact: true }).click();
   await page.getByTestId("pdf-workspace-open").click();
   await expect(page.getByTestId("pdf-workspace-input")).toBeEnabled();
   // Coordinate-based gestures need the opening dialog animation to finish first.
@@ -50,8 +49,7 @@ async function openFiles(page: Page, files: Awaited<ReturnType<typeof pdfFile>>[
 }
 
 async function createSavedPdf(page: Page) {
-  const mergeButton = page.getByTestId("pdf-create-saved");
-  await (await mergeButton.isVisible() ? mergeButton : page.getByTestId("convert-btn")).click();
+  await page.getByTestId("convert-btn").click();
   await expect(page.getByTestId("drawer-local-pdf-download")).toBeVisible();
 }
 
@@ -94,7 +92,7 @@ test("combines images and PDF pages with exclusions, drag ordering and rotation"
   expect(download.suggestedFilename()).toBe("combined.pdf");
   const result = await PDFDocument.load(await readFile((await download.path())!));
   expect(result.getPageCount()).toBe(4);
-  expect(result.getPages().map((item) => [item.getWidth(), item.getHeight()])).toEqual([[90, 60], [300, 400], [340, 440], [500, 700]]);
+  expect(result.getPages().map((item) => [item.getWidth(), item.getHeight()])).toEqual([[120, 80], [300, 400], [340, 440], [500, 700]]);
   expect(result.getPages()[3].getRotation().angle).toBe(90);
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("4 pages");
   expect(errors).toEqual([]);
@@ -142,7 +140,7 @@ test("keeps valid pages after a bad import and permits retrying a failed export"
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(2);
   await page.route("**/api/v1/pdf/merge", (route) => route.fulfill({ status: 500, json: { error: "Please retry" } }));
   await page.getByTestId("pdf-workspace-save").click();
-  await page.getByTestId("pdf-create-saved").click();
+  await page.getByTestId("convert-btn").click();
   await expect(page.getByTestId("pdf-export-error")).toContainText("Please retry");
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("2 pages");
   await page.unroute("**/api/v1/pdf/merge");
@@ -181,24 +179,21 @@ test("supports touch-sized layouts, move buttons, and enlarged previews", async 
   await workspace.screenshot({ path: info.outputPath("pdf-workspace-mobile.png") });
 });
 
-test("offers PDF modes only for PDF and enables the workspace after importing files", async ({ page }) => {
+test("offers one PDF workflow and enables the workspace after importing files", async ({ page }) => {
   await start(page);
-  await expect(page.getByRole("tab", { name: "Merge only", exact: true })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "Merge only", exact: true })).toHaveCount(0);
+  await expect(page.locator("#pdfPreset")).toBeVisible();
   await expect(page.getByTestId("pdf-workspace-open")).toHaveCount(0);
   await page.getByTestId("dropzone-input").setInputFiles(await imageFile());
-  await expect(page.getByTestId("pdf-workspace-open")).toBeVisible();
-  await page.getByRole("tab", { name: "Merge only", exact: true }).click();
-  await expect(page.locator("#pdfPreset")).not.toBeVisible();
-  await expect(page.getByTestId("convert-btn")).not.toBeVisible();
-  await page.getByRole("tab", { name: "Convert", exact: true }).click();
-  await expect(page.locator("#pdfPreset")).toBeVisible();
+  await expect(page.getByTestId("pdf-workspace-open")).toBeEnabled();
+  await expect(page.getByTestId("convert-btn")).toBeVisible();
   await page.locator("#outputFormat").click();
   await page.getByRole("option", { name: /^JPEG/ }).click();
-  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.locator("#pdfPreset")).toHaveCount(0);
   await expect(page.getByTestId("pdf-workspace-open")).toHaveCount(0);
 });
 
-test("normal PDF preview uses page format, margins, quality and pagination, while merge keeps originals", async ({ page }) => {
+test("PDF preview uses the selected paper format and can return to original sizes", async ({ page }) => {
   await start(page);
   await page.locator("#pdfPreset").click();
   await page.getByRole("option", { name: "A4 Portrait", exact: true }).click();
@@ -207,7 +202,7 @@ test("normal PDF preview uses page format, margins, quality and pagination, whil
   await page.getByTestId("pdf-quality-option-small").click();
   await page.getByTestId("pdf-paginate-switch").click();
   const longImage = { name: "long.png", mimeType: "image/png", buffer: await sharp({ create: { width: 240, height: 1400, channels: 3, background: "#529adc" } }).png().toBuffer() };
-  await openFiles(page, [longImage], false);
+  await openFiles(page, [longImage]);
   const workspace = page.getByTestId("pdf-workspace");
   const cards = workspace.getByTestId("pdf-workspace-page");
   await expect(cards).toHaveCount(4);
@@ -219,17 +214,19 @@ test("normal PDF preview uses page format, margins, quality and pagination, whil
   expect(result.getPageCount()).toBe(3);
   expect(result.getPages().map((item) => [item.getWidth(), item.getHeight()])).toEqual([[595, 842], [595, 842], [595, 842]]);
   await page.getByTestId("compressed-files-drawer-close-btn").click();
-  await page.getByRole("tab", { name: "Merge only", exact: true }).click();
+  await page.locator("#pdfPreset").click();
+  await page.getByRole("option", { name: "Original (keep proportions)", exact: true }).click();
   await page.getByTestId("pdf-workspace-open").click();
   await expect(cards).toHaveCount(1);
-  await expect(page.getByTestId("pdf-workspace-settings")).toContainText("Original page sizes");
+  await expect(cards.first().getByRole("checkbox")).toBeChecked();
+  await expect(page.getByTestId("pdf-workspace-settings")).toContainText("Original (keep proportions)");
 });
 
 test("workspace paper settings refresh the preview and preserve edits for export", async ({ page }) => {
   await start(page);
   await page.locator("#pdfPreset").click();
   await page.getByRole("option", { name: "A4 Portrait", exact: true }).click();
-  await openFiles(page, [await pdfFile("layout.pdf", [[300, 400], [320, 420], [340, 440]])], false);
+  await openFiles(page, [await pdfFile("layout.pdf", [[300, 400], [320, 420], [340, 440]])]);
   const workspace = page.getByTestId("pdf-workspace");
   const cards = workspace.getByTestId("pdf-workspace-page");
   await expect(cards).toHaveCount(3);
@@ -312,7 +309,7 @@ test("optional OCR sends the selected installed language and retains pages on fa
   });
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(1);
   await page.getByTestId("pdf-workspace-save").click();
-  await page.getByTestId("pdf-create-saved").click();
+  await page.getByTestId("convert-btn").click();
   await expect(page.getByTestId("pdf-export-error")).toHaveText("OCR test failure");
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("1 pages");
 });
@@ -395,7 +392,7 @@ test("selection applies in the main panel and the drawer contains only finished 
 test("normal conversion uses the applied selection and OCR starts unchecked and unfocused", async ({ page }) => {
   await start(page);
   await page.route("**/api/v1/pdf/ocr", (route) => route.fulfill({ json: { available: true, languages: ["eng"] } }));
-  await openFiles(page, [await pdfFile("selection.pdf", [[300, 400], [320, 420]])], false);
+  await openFiles(page, [await pdfFile("selection.pdf", [[300, 400], [320, 420]])]);
   const workspace = page.getByTestId("pdf-workspace");
   const ocr = workspace.getByRole("checkbox", { name: "Recognize text (OCR)", exact: true });
   await expect(ocr).not.toBeChecked();
@@ -446,9 +443,9 @@ test("paper size labels distinguish standard formats, custom sizes and rotation"
   expect(pdfPageSizeLabel({ width: 300, height: 400, rotation: 0 }, "en")).not.toContain("A4");
 });
 
-test("selection survives repeated creation and tab changes until Clear or reload", async ({ page }) => {
+test("selection survives repeated creation and preset changes until Clear or reload", async ({ page }) => {
   await start(page);
-  await openFiles(page, [await pdfFile("persistent.pdf", [[300, 400], [320, 420], [340, 440]])], false);
+  await openFiles(page, [await pdfFile("persistent.pdf", [[300, 400], [320, 420], [340, 440]])]);
   const workspace = page.getByTestId("pdf-workspace");
   await workspace.getByTestId("pdf-workspace-page").nth(1).getByRole("checkbox").uncheck();
   await workspace.getByTestId("dialog-close").click();
@@ -457,7 +454,8 @@ test("selection survives repeated creation and tab changes until Clear or reload
   await createSavedPdf(page);
   await page.getByTestId("compressed-files-drawer-close-btn").click();
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("2 pages");
-  await page.getByRole("tab", { name: "Merge only", exact: true }).click();
+  await page.locator("#pdfPreset").click();
+  await page.getByRole("option", { name: "Letter Portrait", exact: true }).click();
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("2 pages");
   await createSavedPdf(page);
   await expect(page.getByTestId("drawer-local-pdf")).toHaveCount(1);
@@ -480,7 +478,7 @@ test("selection survives repeated creation and tab changes until Clear or reload
 
 test("a network failure leaves the applied selection intact and can be retried", async ({ page }) => {
   await start(page);
-  await openFiles(page, [await pdfFile("retry.pdf", [[300, 400], [320, 420]])], false);
+  await openFiles(page, [await pdfFile("retry.pdf", [[300, 400], [320, 420]])]);
   const workspace = page.getByTestId("pdf-workspace");
   await workspace.getByTestId("pdf-workspace-page").last().getByRole("checkbox").uncheck();
   await workspace.getByTestId("dialog-close").click();
@@ -496,7 +494,7 @@ test("a network failure leaves the applied selection intact and can be retried",
   await expect(page.getByTestId("pdf-selection-summary")).toContainText("1 pages");
 });
 
-test("the upload list and workspace share added and removed sources in both PDF modes", async ({ page }) => {
+test("the upload list and workspace share added and removed sources", async ({ page }) => {
   await start(page);
   await openFiles(page, [await pdfFile("first-source.pdf", [[300, 400], [320, 420]]), await pdfFile("second-source.pdf", [[340, 440]])]);
   const workspace = page.getByTestId("pdf-workspace");
@@ -513,7 +511,6 @@ test("the upload list and workspace share added and removed sources in both PDF 
   await workspace.getByTestId("dialog-close").click();
   await expect(page.getByTestId("dropzone-added-file")).toHaveCount(2);
   await expect(page.getByTestId("dropzone-added-file").last()).toHaveText("added-in-editor.png");
-  await page.getByRole("tab", { name: "Convert", exact: true }).click();
   await expect(page.getByTestId("dropzone-added-file")).toHaveCount(2);
   await page.getByTestId("pdf-workspace-open").click();
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(2);

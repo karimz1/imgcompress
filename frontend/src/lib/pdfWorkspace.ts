@@ -2,7 +2,6 @@ export const PDF_WORKSPACE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,
 export const PDF_WORKSPACE_MAX_PAGES = 500;
 
 export interface PdfWorkspaceSettings {
-  apply_layout: boolean;
   pdf_preset: string;
   pdf_scale: string;
   pdf_margin_mm: string;
@@ -11,6 +10,7 @@ export interface PdfWorkspaceSettings {
 }
 
 export function appendPdfSettings(body: FormData, settings: PdfWorkspaceSettings) {
+  body.append("apply_layout", "true");
   Object.entries(settings).forEach(([key, value]) => body.append(key, String(value)));
 }
 

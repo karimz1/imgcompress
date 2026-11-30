@@ -2,12 +2,11 @@
 
 This is the behavior contract agreed with the user. The PDF workspace is part of ImgCompress and must follow its existing editing and download flows.
 
-## Entry and modes
+## Entry and settings
 
-- PDF modes appear only when PDF is the selected output format. The workspace entry is available after files have been imported.
-- **Convert** exposes the existing paper format, margins, fit/fill, pagination and quality/DPI settings. Its workspace previews the prepared output pages and can update those same settings without closing. The settings are expanded by default. Refresh the preview automatically as settings change. Applying or closing the editor syncs the prepared settings back to the main form. Every paper preset supports opening the workspace.
-- **Merge only** preserves original page sizes and does not impose the conversion mode's paper settings.
-- Both modes share one page selection. Switching tabs must not discard excluded pages, order, rotation, or the user's saved selection.
+- The PDF settings and workspace appear when PDF is the selected output format. The workspace entry is available after files have been imported.
+- The PDF workflow exposes the existing paper format, margins, fit/fill, pagination and quality/DPI settings. Its workspace previews the prepared output pages and can update those same settings without closing. The settings are expanded by default. Refresh the preview automatically as settings change. Applying or closing the editor syncs the prepared settings back to the main form. Every paper preset supports opening the workspace.
+- Choose the original-size preset to combine PDF pages and images without imposing a common paper format.
 - When output settings require preparing pages again, carry the selection forward by source file, source page and generated part. If pagination collapses several parts into one page, include that source page when any of its parts was included.
 
 ## Editor and selection lifecycle
@@ -15,13 +14,13 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 - Closing the editor, including X and Escape, applies the current valid selection, like the other ImgCompress editors. An explicit **Apply selection** button may do the same.
 - Applying or closing does not generate or download a PDF.
 - The workspace is an editor. Start export from the main create/convert action; show finished files in the existing downloads drawer.
-- Keep the selection in memory after successful conversion and across both PDF tabs. Only explicit Clear/discard or a full reload removes it.
+- Keep the selection in memory after successful conversion and across layout changes. Only explicit Clear/discard or a full reload removes it.
 - The main PDF panel clearly displays that a selection exists, its page count, and a Clear action.
-- The normal create/convert action and the merge action use the same current selected pages. Repeated creation must not fall back to all source pages.
+- The normal create/convert action uses the same current selected pages. Repeated creation must not fall back to all source pages.
 - Creating a PDF does not consume the selection. Users can continue editing and create it again.
 - Clearing the main file selection clears the PDF selection too. Clearing only the PDF selection may keep the imported source files.
 - Reimporting different files with the same filename must not confuse their source identity.
-- The upload list is shared by both PDF tabs and the workspace. Importing inside the workspace also adds the source to that list; removing a source there removes its pages from the editor and saved selection. Do not maintain a disconnected second source list.
+- The upload list is shared by the main form and the workspace. Importing inside the workspace also adds the source to that list; removing a source there removes its pages from the editor and saved selection. Do not maintain a disconnected second source list.
 
 ## Downloads drawer
 
@@ -57,7 +56,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 ## Errors and validation
 
 - A network or conversion error must keep the selection and remain recoverable in the normal UI. Do not lose the editor state or navigate to a fatal screen for a failed PDF request.
-- Test successful and repeated creation, tab changes, Clear, download-only drawer behavior, zoom/navigation, paper-size labels, and failure/retry.
+- Test successful and repeated creation, preset changes, Clear, download-only drawer behavior, zoom/navigation, paper-size labels, and failure/retry.
 - Keep all supported translations complete. Add focused CI coverage, including real OCR where the engine is installed, alongside the existing full pipeline.
 
 ## Delivery for this feature
