@@ -13,7 +13,7 @@ from flask import Response, jsonify, request
 from backend.image_converter.config import settings
 from backend.image_converter.config.app_config import AppConfig
 from backend.image_converter.presentation.web.api_access import API_PREFIX
-from backend.image_converter.presentation.web.openapi import DOCS_URL
+from backend.image_converter.presentation.web.openapi import DOCS_URL, GITHUB_URL, SITE_URL
 
 NOT_FOUND_MESSAGE = "The requested resource was not found."
 API_ONLY_MESSAGE = (
@@ -45,9 +45,8 @@ def _instance_status(config: AppConfig) -> str:
       <summary>Instance settings</summary>
       <dl>{rows}</dl>
       <p>Public API access controls requests from other websites and the built-in API docs.</p>
-      <nav class="imgc-actions" aria-label="Configuration and API reference">
+      <nav class="imgc-actions" aria-label="Configuration reference">
         <a class="imgc-link" href="{DOCS_URL}/configuration">Configuration reference</a>
-        <a class="imgc-link" href="{DOCS_URL}/rest-api">REST API guide</a>
       </nav>
     </details>"""
 
@@ -57,13 +56,13 @@ def _page(config: AppConfig) -> str:
     web_ui = not api.api_only
     base = escape(request.script_root.rstrip("/"), quote=True)
     assets = f"{base}{API_PREFIX}/docs"
+    brand_url = f"{base}/" if web_ui else SITE_URL
     actions = []
     if web_ui:
         actions.append(f'<a class="imgc-button" href="{base}/">Go to the start page</a>')
     if api.is_enabled:
         css = "imgc-link" if web_ui else "imgc-button"
         actions.append(f'<a class="{css}" href="{base}{API_PREFIX}/docs">Open the API docs</a>')
-    actions.append(f'<a class="imgc-link" href="{DOCS_URL}">ImgCompress documentation</a>')
     if api.api_only:
         text = "This container is API only, so there is no web UI here. The API docs list every endpoint."
     elif web_ui:
@@ -80,13 +79,15 @@ def _page(config: AppConfig) -> str:
   <link rel="icon" href="{assets}/favicon.webp">
   <link rel="stylesheet" href="{assets}/imgcompress-docs.css">
 </head>
-<body>
+<body class="imgc-not-found">
   <header class="imgc-header">
-    <img class="imgc-logo" src="{assets}/logo.webp" alt="imgcompress logo" width="64" height="52">
-    <div class="imgc-brand">
-      <span class="imgc-name">imgcompress</span>
-      <span class="imgc-tagline">Your self-hosted image toolbox</span>
-    </div>
+    <a class="imgc-brand-link" href="{brand_url}">
+      <img class="imgc-logo" src="{assets}/logo.webp" alt="" width="64" height="52">
+      <span class="imgc-brand">
+        <span class="imgc-name">ImgCompress</span>
+        <span class="imgc-tagline">Your self-hosted image toolbox</span>
+      </span>
+    </a>
   </header>
   <main class="imgc-404">
     <img class="imgc-mascot" src="{assets}/mascot.webp" alt="The imgcompress mascot" width="240" height="240">
@@ -96,6 +97,12 @@ def _page(config: AppConfig) -> str:
     <nav class="imgc-actions" aria-label="Help">{"".join(actions)}</nav>
     {_instance_status(config)}
   </main>
+  <footer class="imgc-404-footer">
+    <nav class="imgc-actions" aria-label="About ImgCompress">
+      <a class="imgc-link" href="{DOCS_URL}">ImgCompress documentation</a>
+      <a class="imgc-link" href="{GITHUB_URL}">GitHub repository</a>
+    </nav>
+  </footer>
 </body>
 </html>
 """

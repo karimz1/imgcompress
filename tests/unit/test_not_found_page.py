@@ -20,6 +20,7 @@ MODES = {
 HOME = 'href="/"'
 DOCS = 'href="/api/v1/docs"'
 OFFICIAL_DOCS = 'https://imgcompress.karimzouine.com/docs'
+REPOSITORY = 'https://github.com/karimz1/imgcompress'
 
 
 @pytest.fixture
@@ -45,8 +46,14 @@ def test_When_BrowserOpensUnknownUrl_Expect_404Page(client_for, mode, path):
     assert response.mimetype == "text/html"
     page = response.get_data(as_text=True)
     assert "Page not found" in page
-    assert f'href="{OFFICIAL_DOCS}">ImgCompress documentation</a>' in page
+    main, footer = page.split('<footer class="imgc-404-footer">', 1)
+    assert f'href="{OFFICIAL_DOCS}">ImgCompress documentation</a>' in footer
+    assert f'href="{REPOSITORY}">GitHub repository</a>' in footer
+    assert "ImgCompress documentation" not in main
+    assert "REST API guide" not in page
     assert 'class="imgc-header"' in page
+    brand = OFFICIAL_DOCS.removesuffix("/docs") if mode == "api_only" else "/"
+    assert f'class="imgc-brand-link" href="{brand}"' in page
     assert "/api/v1/docs/logo.webp" in page
     assert "/api/v1/docs/mascot.webp" in page
     assert "/api/v1/docs/imgcompress-docs.css" in page
@@ -85,7 +92,7 @@ def test_When_WebUiAndPublicApiOn_Expect_StartPageAndDocs(client_for):
     assert DOCS in page
 
 
-def test_When_ApiOnly_Expect_OnlyTheDocsLink(client_for):
+def test_When_ApiOnly_Expect_ContainerDocsAndNoStartLink(client_for):
     page = client_for("api_only").get("/random", headers=BROWSER).get_data(as_text=True)
 
     assert DOCS in page
@@ -100,7 +107,7 @@ def test_When_404PageIsShown_Expect_RelativeContainerLinksAndOfficialDocumentati
     assert "\u2014" not in page and "\u2013" not in page
     assert "localhost" not in page and "127.0.0.1" not in page
     for link in re.findall(r'(?:href|src)="([^"]+)"', page):
-        assert link.startswith("/") or link in {OFFICIAL_DOCS, f"{OFFICIAL_DOCS}/configuration", f"{OFFICIAL_DOCS}/rest-api"}, link
+        assert link.startswith("/") or link in {OFFICIAL_DOCS, f"{OFFICIAL_DOCS}/configuration", REPOSITORY, OFFICIAL_DOCS.removesuffix("/docs")}, link
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -147,4 +154,3 @@ def test_instance_settings_report_effective_flags(client_for, monkeypatch, mode,
     ):
         assert f'<dt>{label}</dt><dd data-enabled="{str(enabled).lower()}">{"On" if enabled else "Off"}</dd>' in page
     assert f'href="{OFFICIAL_DOCS}/configuration"' in page
-    assert f'href="{OFFICIAL_DOCS}/rest-api"' in page

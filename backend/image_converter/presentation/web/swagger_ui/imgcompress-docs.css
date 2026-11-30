@@ -58,3 +58,9 @@ body { margin: 0; background: #fafafa; }
 .imgc-instance dd[data-enabled="true"] { background: #dcfce7; color: #14532d; }
 .imgc-instance p { margin: 0; font-size: 14px; }
 .imgc-instance .imgc-actions { justify-content: flex-start; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
+
+.imgc-not-found { display: flex; min-height: 100vh; flex-direction: column; margin: 0; }
+.imgc-404-footer { margin: auto auto 0; padding: 0 20px 24px; font: 14px sans-serif; }
+
+.imgc-not-found .imgc-header { width: 100%; }
+.imgc-brand-link { display: inline-flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
