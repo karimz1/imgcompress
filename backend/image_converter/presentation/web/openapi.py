@@ -112,6 +112,7 @@ _WHEN = {
     "(see `notifications_enabled` in GET /info).",
     "claimJob": "Use on another device that opened a notification link `/r/{job_id}/{share_token}`: "
     "both values come from that link.",
+    "pdfPreviewCancel": "Use when the user closes or cancels an active preview.",
     "pdfPreview": "Use before PDF export to get the prepared page order and thumbnails.",
     "pdfMerge": "Use after choosing the order, inclusion and rotation of the prepared pages.",
     "pdfOcrStatus": "Check installed models before offering OCR in a PDF editor.",
@@ -550,6 +551,9 @@ def _paths(base: str, keyed: bool = True) -> dict:
             "tags": ["Editor"], "operationId": "pdfPreview", "summary": "Preview PDF workspace pages",
             "description": "Returns JPEG data URLs and page dimensions in points. The page and source_page "
             "indices and generated part numbers are zero-based.",
+            "parameters": [{"name": "X-PDF-Preview-Token", "in": "header", "required": False,
+                            "description": "A fresh random 32-character hexadecimal token for cancellation.",
+                            "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}],
             "requestBody": _form(pdf_layout, required=("file",), extra={
                 "file": {**binary_file, "description": "The PDF or image to preview."}, "apply_layout": apply_layout,
                 "page": {"type": "integer", "minimum": 0, "description": "Render only this prepared page in detail."},
@@ -564,7 +568,15 @@ def _paths(base: str, keyed: bool = True) -> dict:
                         "width": {"type": "number"}, "height": {"type": "number"}, "preview": {"type": "string"},
                     }}},
                 },
-            })}, **_errors(400, 413)},
+            })}, **_errors(400, 409, 413)},
+        }},
+        "/pdf/preview/cancel": {"post": {
+            "tags": ["Editor"], "operationId": "pdfPreviewCancel", "summary": "Cancel a PDF preview",
+            "description": "Signals the preview worker to stop between render steps. Repeating the request is safe.",
+            "parameters": [{"name": "X-PDF-Preview-Token", "in": "header", "required": True,
+                            "description": "The token supplied when starting the preview.",
+                            "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}],
+            "responses": {"204": {"description": "Cancellation accepted or the preview is already gone."}, **_errors(400)},
         }},
         "/pdf/merge": {"post": {
             "tags": ["Editor"], "operationId": "pdfMerge", "summary": "Create a PDF from selected pages",

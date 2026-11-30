@@ -48,7 +48,7 @@ PAGE_ASSETS = frozenset({"imgcompress-docs.css", "logo.webp", "favicon.webp", "m
 # Container health checks (healthcheck.py, uptime monitors) work without the key.
 OPEN_ENDPOINTS = DOC_ENDPOINTS | {"api_v1.health", "api_v1.health_internet", "api_legacy.health_backend"}
 
-CORS_ALLOW_HEADERS = f"Authorization, {API_KEY_HEADER}, X-Job-Token, Content-Type"
+CORS_ALLOW_HEADERS = f"Authorization, {API_KEY_HEADER}, X-Job-Token, X-PDF-Preview-Token, Content-Type"
 CORS_EXPOSE_HEADERS = (
     "Content-Disposition, Location, X-Converted-Count, X-Failed-Count, X-Image-Width, X-Image-Height"
 )

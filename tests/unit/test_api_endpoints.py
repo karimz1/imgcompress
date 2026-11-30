@@ -185,6 +185,9 @@ def _get(path):
 
 # (method, path) -> (call, expected status)
 HAPPY = {
+    ("post", "/pdf/preview/cancel"): (lambda c: c.post("/api/v1/pdf/preview/cancel", headers={
+        **KEYED, "X-PDF-Preview-Token": "a" * 32,
+    }), 204),
     ("post", "/pdf/preview"): (lambda c: _post(c, "/api/v1/pdf/preview", {"file": _image()}), 200),
     ("post", "/pdf/merge"): (lambda c: _post(c, "/api/v1/pdf/merge", {
         "files": _image(), "pages": '[{"source":0,"page":0}]',
@@ -242,6 +245,7 @@ def _job_call(method, suffix, **kwargs):
 
 # (method, path) -> list of (call, expected status, text in the message)
 VALIDATION = {
+    ("post", "/pdf/preview/cancel"): [(lambda c: _post(c, "/api/v1/pdf/preview/cancel", {}), 400, "token")],
     ("post", "/pdf/preview"): [(lambda c: _post(c, "/api/v1/pdf/preview", {"side": "bad"}), 400, "size")],
     ("post", "/pdf/merge"): [(lambda c: _post(c, "/api/v1/pdf/merge", {"pages": "bad"}), 400, "selection")],
     ("post", "/convert"): [
@@ -391,7 +395,7 @@ def test_StorageManagementOff_Expect_StorageRoutes403(configure, monkeypatch):
 
 def test_EveryDocumentedOperation_Expect_TestsForItHere():
     documented = set(OPERATIONS)
-    assert len(documented) == 30
+    assert len(documented) == 31
     happy = set(HAPPY) | set(HAPPY_ELSEWHERE)
     assert documented - happy == set(), "operations without a happy-path test"
     assert happy - documented == set(), "tests for operations that are not documented"

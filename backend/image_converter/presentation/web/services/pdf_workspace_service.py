@@ -1,7 +1,7 @@
 """Stateless page previews and PDF assembly without persisted workspace files.
 
-Each request owns its streams and documents; no shared upload folder or token
-is needed. Every source page is rendered to pixels before a fresh PDF is made.
+Each request owns its streams and documents. An optional token lets another
+worker cancel a preview without sharing uploads. Export rebuilds each page from pixels.
 """
 
 import base64
@@ -24,11 +24,15 @@ class PdfWorkspaceError(ValueError):
     pass
 
 
+class PdfPreviewCanceled(Exception):
+    pass
+
+
 class PdfWorkspaceService:
     def __init__(self):
         self.ocr = PdfOcr()
 
-    def preview(self, upload, page_index=None, options=None, max_side=1600):
+    def preview(self, upload, page_index=None, options=None, max_side=1600, *, canceled=None):
         import pypdfium2 as pdfium
 
         self._require_upload(upload)
@@ -36,16 +40,24 @@ class PdfWorkspaceService:
             raise PdfWorkspaceError("Preview size must be between 128 and 8192 pixels.")
         if page_index is not None and (type(page_index) is not int or page_index < 0):
             raise PdfWorkspaceError("Invalid page number.")
+        def check_canceled():
+            if canceled is not None and canceled():
+                raise PdfPreviewCanceled()
+
+        check_canceled()
         with PDFIUM_LOCK, ExitStack() as stack:
+            check_canceled()
             source_map = []
             document = self._open_source(upload, stack, pdfium, options, preview=page_index is None,
-                                         source_map=source_map, detail_page=page_index, detail_side=max_side)
+                                         source_map=source_map, detail_page=page_index, detail_side=max_side,
+                                         check_canceled=check_canceled)
             count = len(document)
             if page_index is not None and (type(page_index) is not int or not 0 <= page_index < count):
                 raise PdfWorkspaceError("Invalid page number.")
             indices = range(count) if page_index is None else [page_index]
             previews = []
             for index in indices:
+                check_canceled()
                 with closing(document[index]) as page:
                     width, height = page.get_size()
                     if not all(isfinite(side) and side > 0 for side in (width, height)):
@@ -54,6 +66,7 @@ class PdfWorkspaceService:
                     # Leave room for PDFium rounding each bitmap dimension up.
                     scale = min(side / max(width, height), sqrt((40_000_000 - 2 * side - 1) / (width * height)))
                     with closing(page.render(scale=scale)) as bitmap:
+                        check_canceled()
                         with bitmap.to_pil() as image:
                             with BytesIO() as buffer:
                                 encoding = {"quality": 85} if page_index is None else {"quality": 95, "subsampling": 0}
@@ -67,6 +80,7 @@ class PdfWorkspaceService:
                         "height": height,
                         "preview": "data:image/jpeg;base64," + preview,
                     })
+            check_canceled()
             return {"pages": previews, "count": count}
 
     def merge(self, uploads, pages, options=None, ocr=False, language=None):
@@ -122,12 +136,12 @@ class PdfWorkspaceService:
             raise PdfWorkspaceError("Choose a PDF or image file.")
 
     @staticmethod
-    def _open_source(upload, stack, pdfium, options=None, preview=False, source_map=None, detail_page=None, detail_side=None):
+    def _open_source(upload, stack, pdfium, options=None, preview=False, source_map=None, detail_page=None, detail_side=None, check_canceled=None):
         options = options or PdfWorkspaceSettings()
         converter = PdfConverter(
             Logger(), pdf_preset=options.preset, pdf_scale=options.scale,
             pdf_margin_mm=options.margin_mm, pdf_paginate=options.paginate,
-            pdf_quality=options.quality, lossless=detail_page is not None,
+            pdf_quality=options.quality, lossless=detail_page is not None, check_canceled=check_canceled,
         )
         prepared = stack.enter_context(pdfium.PdfDocument.new())
 
@@ -146,6 +160,8 @@ class PdfWorkspaceService:
             converter.quality = replace(converter.quality, dpi=10000, original_max_dimension=None)
 
         def append_image(image, original_size, source_page=0):
+            if check_canceled:
+                check_canceled()
             # Reject excessive pagination before the converter allocates pages.
             if options.paginate and options.preset.size:
                 width, height = options.preset.size
@@ -178,6 +194,8 @@ class PdfWorkspaceService:
             if not 1 <= len(document) <= MAX_PAGES:
                 raise PdfWorkspaceError(f"Each source must contain between 1 and {MAX_PAGES} pages.")
             for index in range(len(document)):
+                if check_canceled:
+                    check_canceled()
                 with closing(document[index]) as page:
                     width, height = page.get_size()
                     if not all(isfinite(side) and side > 0 for side in (width, height)):

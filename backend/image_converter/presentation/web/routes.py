@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from contextlib import nullcontext
 import base64
 import json
 import os
@@ -41,7 +42,7 @@ from backend.image_converter.presentation.web.services.conversion_job_service im
 from backend.image_converter.presentation.web.services.crop_bitmap_request_service import CropBitmapRequestService
 from backend.image_converter.presentation.web.services.crop_preview_service import CropPreviewService
 from backend.image_converter.presentation.web.services.fit_preview_service import FitPreviewService
-from backend.image_converter.presentation.web.services.pdf_workspace_service import PdfWorkspaceError, PdfWorkspaceService
+from backend.image_converter.presentation.web.services.pdf_workspace_service import PdfPreviewCanceled, PdfWorkspaceError, PdfWorkspaceService
 from backend.image_converter.domain.pdf_workspace import PdfWorkspaceSettings
 from backend.image_converter.presentation.web.services.storage_management_service import StorageManagementService
 from backend.image_converter.presentation.web.services.temporary_folder_service import TemporaryFolderService
@@ -387,24 +388,38 @@ def edit():
 
 @api_blueprint.route("/pdf/preview", methods=["POST"])
 def pdf_workspace_preview():
+    token = request.headers.get("X-PDF-Preview-Token")
+    tracking = temp_folder_service.track_pdf_preview(token) if token is not None else nullcontext()
     try:
-        page = request.form.get("page")
-        if page is not None:
+        with tracking as canceled:
+            page = request.form.get("page")
+            if page is not None:
+                try:
+                    page = int(page)
+                except ValueError:
+                    raise PdfWorkspaceError("Invalid page number.") from None
+            options = PdfWorkspaceSettings.from_form(request.form)
             try:
-                page = int(page)
+                side = int(request.form.get("side", "1600"))
             except ValueError:
-                raise PdfWorkspaceError("Invalid page number.") from None
-        options = PdfWorkspaceSettings.from_form(request.form)
-        try:
-            side = int(request.form.get("side", "1600"))
-        except ValueError:
-            raise PdfWorkspaceError("Invalid preview size.") from None
-        result = pdf_workspace_service.preview(request.files.get("file"), page, options, side)
+                raise PdfWorkspaceError("Invalid preview size.") from None
+            result = pdf_workspace_service.preview(request.files.get("file"), page, options, side, canceled=canceled)
+    except PdfPreviewCanceled:
+        return error(409, "PDF preview was canceled.")
     except ValueError as cause:
         return error(400, str(cause))
     response = jsonify(result)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@api_blueprint.route("/pdf/preview/cancel", methods=["POST"])
+def cancel_pdf_workspace_preview():
+    try:
+        temp_folder_service.cancel_pdf_preview(request.headers.get("X-PDF-Preview-Token", ""))
+    except ValueError as cause:
+        return error(400, str(cause))
+    return Response(status=204, headers={"Cache-Control": "no-store"})
 
 
 @api_blueprint.route("/pdf/merge", methods=["POST"])

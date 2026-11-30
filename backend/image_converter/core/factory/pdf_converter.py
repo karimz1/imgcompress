@@ -43,6 +43,7 @@ class PdfConverter(BaseImageConverter):
         pdf_quality: PdfQuality = PdfQuality.HIGH,
         *,
         lossless: bool = False,
+        check_canceled=None,
     ):
         super().__init__(logger)
         self.pdf_preset = pdf_preset
@@ -51,6 +52,7 @@ class PdfConverter(BaseImageConverter):
         self.pdf_paginate = pdf_paginate
         self.quality = pdf_quality.preset
         self.lossless = lossless
+        self.check_canceled = check_canceled
 
     def encode_to_bytes(self, image_data: bytes) -> bytes:
         with Image.open(BytesIO(image_data)) as img:
@@ -128,6 +130,8 @@ class PdfConverter(BaseImageConverter):
         pdf = FPDF(unit="pt", format=(page_w, page_h))
 
         for page_index in range(page_count):
+            if self.check_canceled:
+                self.check_canceled()
             top_px = page_index * slice_height_px
             bottom_px = min((page_index + 1) * slice_height_px, img.height)
             top_i = int(round(top_px))

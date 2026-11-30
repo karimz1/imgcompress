@@ -309,3 +309,34 @@ def test_detailed_paginated_preview_keeps_source_mapping_and_geometry():
     assert detail["count"] == thumbnails["count"]
     for key in ("page", "source_page", "part", "width", "height"):
         assert detail["pages"][0][key] == thumbnails["pages"][1][key]
+
+
+def test_cancel_route_stops_the_preview_after_its_current_render(monkeypatch, tmp_path):
+    from backend.image_converter.presentation.web import routes
+    from backend.image_converter.presentation.web.server import app
+    from backend.image_converter.presentation.web.services.temporary_folder_service import TemporaryFolderService
+
+    tracker = TemporaryFolderService(str(tmp_path), 3600, None)
+    monkeypatch.setattr(routes, "temp_folder_service", tracker)
+    headers = {"Sec-Fetch-Site": "same-origin", "X-PDF-Preview-Token": "a" * 32}
+    renders = []
+    original_render = pdfium.PdfPage.render
+
+    def cancel_after_first_render(page, *args, **kwargs):
+        rendered = original_render(page, *args, **kwargs)
+        renders.append(page)
+        if len(renders) == 1:
+            with app.test_client() as cancel_client:
+                assert cancel_client.post("/api/v1/pdf/preview/cancel", headers=headers).status_code == 204
+        return rendered
+
+    monkeypatch.setattr(pdfium.PdfPage, "render", cancel_after_first_render)
+    with app.test_client() as client:
+        source = BytesIO(pdf_bytes("ONE", "TWO", "THREE"))
+        response = client.post("/api/v1/pdf/preview", headers=headers, data={"file": (source, "test.pdf")})
+        assert response.status_code == 409
+        assert response.json["message"] == "PDF preview was canceled."
+        assert len(renders) == 1
+        assert list(tmp_path.iterdir()) == []
+        assert client.post("/api/v1/pdf/preview/cancel", headers=headers).status_code == 204
+        assert list(tmp_path.iterdir()) == []
