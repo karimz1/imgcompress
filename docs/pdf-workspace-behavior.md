@@ -5,7 +5,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 ## Entry and modes
 
 - PDF modes appear only when PDF is the selected output format. The workspace entry is available after files have been imported.
-- **Convert** exposes the existing paper format, margins, fit/fill, pagination and quality/DPI settings. Its workspace previews the prepared output pages and can update those same settings without closing. Apply a settings change to refresh the preview and sync it back to the main form. Every paper preset supports opening the workspace.
+- **Convert** exposes the existing paper format, margins, fit/fill, pagination and quality/DPI settings. Its workspace previews the prepared output pages and can update those same settings without closing. The settings are expanded by default. Refresh the preview automatically as settings change. Applying or closing the editor syncs the prepared settings back to the main form. Every paper preset supports opening the workspace.
 - **Merge only** preserves original page sizes and does not impose the conversion mode's paper settings.
 - Both modes share one page selection. Switching tabs must not discard excluded pages, order, rotation, or the user's saved selection.
 - When output settings require preparing pages again, carry the selection forward by source file, source page and generated part. If pagination collapses several parts into one page, include that source page when any of its parts was included.
@@ -51,7 +51,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 
 - Rebuild exported pages from raster images. Do not copy source PDF scripts, attachments or interactive objects.
 - OCR is optional and off by default. Do not automatically focus/highlight its checkbox or add an extra tooltip.
-- Local OCR recognizes the newly rendered pixels and adds a fresh searchable text layer. It does not reuse source PDF text.
+- Local OCR recognizes the newly rendered pixels and adds a fresh searchable text layer. It does not reuse source PDF text. Show an inline note for PDF sources explaining that export automatically removes the existing OCR text layer.
 - Keep OCR unavailable with a clear inline explanation when Tesseract or language data is missing. The language menu defaults to automatic detection from each page’s rendered pixels and supports selecting any enabled, installed model. Keep server-side language installation guidance in the backend documentation. Docker and dev images build with English and German by default. The `IMGCOMPRESS_OCR_LANGUAGES` build argument accepts space-separated Debian Tesseract language codes. The runtime environment variable with the same name limits the enabled models to installed codes.
 
 ## Errors and validation

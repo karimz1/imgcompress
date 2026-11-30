@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Check, FileStack, GripVertical, Loader2, Plus, RotateCw, Trash2, Undo2, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,11 +51,16 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   const zoomTrigger = useRef<HTMLButtonElement | null>(null);
   const importing = useRef(false);
   const controller = useRef<AbortController | null>(null);
+  const layoutEdited = useRef(false);
   const imported = useRef(new Set<File>());
   const currentFiles = useRef(files);
   currentFiles.current = files;
   const nextSourceId = useRef(0);
   const preparedSettings = useRef("");
+  const draftMargin = Number(draftSettings.pdf_margin_mm || 10);
+  const validLayout = draftSettings.pdf_preset === "original" || (draftMargin >= 0 && draftMargin <= 20);
+  const layoutPending = open && draftSettings.apply_layout && validLayout && !error
+    && JSON.stringify(draftSettings) !== JSON.stringify(settings);
   const selected = pages.filter((page) => page.included);
   const sort = usePdfPageSort(pages, updatePages, busy || !open);
 
@@ -152,7 +157,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
     }
   }
 
-  async function loadLayout(nextSettings: PdfWorkspaceSettings, updateForm = false) {
+  async function loadLayout(nextSettings: PdfWorkspaceSettings, restoreDraftOnFailure = false) {
     let existing = [...pages, ...deletedPages];
     if (preparedSettings.current !== JSON.stringify(nextSettings) && existing.length) {
       importing.current = true;
@@ -172,7 +177,10 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
         existing = [...visiblePages, ...deleted];
         setRemoved(null);
       } catch (cause) {
-        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : t("pdfWorkspace.failed"));
+        if (!request.signal.aborted) {
+          if (restoreDraftOnFailure) setDraftSettings(settings);
+          setError(cause instanceof Error ? cause.message : t("pdfWorkspace.failed"));
+        }
         return;
       } finally {
         importing.current = false;
@@ -182,11 +190,27 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
     }
     setSettings(nextSettings);
     preparedSettings.current = JSON.stringify(nextSettings);
-    if (updateForm) onChangeSettings(nextSettings);
     await addFiles(currentFiles.current, existing, nextSettings);
   }
 
+  const refreshLayout = useEffectEvent(() => {
+    if (!importing.current) void loadLayout(draftSettings, true);
+  });
+
+  useEffect(() => {
+    if (!layoutPending || busy) return;
+    const timer = window.setTimeout(() => refreshLayout(), 180);
+    return () => window.clearTimeout(timer);
+  }, [busy, draftSettings, layoutPending]);
+
+  function changeLayout(next: PdfWorkspaceSettings) {
+    layoutEdited.current = true;
+    setError(null);
+    setDraftSettings(next);
+  }
+
   function openWorkspace() {
+    layoutEdited.current = false;
     setOpen(true);
     setDraftSettings(formSettings);
     void loadLayout(formSettings);
@@ -207,7 +231,8 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   }
 
   function closeWorkspace() {
-    if (importing.current) return;
+    if (importing.current || layoutPending) return;
+    if (layoutEdited.current && settings.apply_layout) onChangeSettings(settings);
     if (pages.length || removed || imported.current.size) onSaveSelection(selectionSnapshot());
     setOpen(false);
   }
@@ -237,7 +262,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
             <DialogTitle ref={workspaceTitle} tabIndex={-1} className="outline-none">{t("pdfWorkspace.title")}</DialogTitle>
             <DialogDescription>{t("pdfWorkspace.description")}</DialogDescription>
             {formSettings.apply_layout
-              ? <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={setDraftSettings} onApply={() => void loadLayout(draftSettings, true)} />
+              ? <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={changeLayout} />
               : <p className="text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{t("pdfWorkspace.keepSizes")}</p>}
           </DialogHeader>
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
@@ -262,7 +287,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
             </ul>
           </details>}
           {busy && <p role="status" className="flex shrink-0 items-center gap-2 border-b bg-blue-500/5 px-5 py-3 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{progress}</p>}
-          {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}<Button type="button" size="sm" variant="outline" className="ms-2" disabled={busy} onClick={() => void loadLayout(draftSettings, true)}>{t("pdfWorkspace.refreshPreview")}</Button></div>}
+          {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
           <div ref={sort.scrollRef} className={cn("min-h-0 flex-1 overflow-auto overscroll-contain p-4", dropActive && "bg-blue-500/10 ring-2 ring-inset ring-blue-500")}>
             {!pages.length ? (
               <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-6 text-center disabled:opacity-50">
@@ -309,7 +334,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-t p-4">
             <div className="flex w-full flex-wrap items-center gap-2 text-sm">
               <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={busy || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
-              <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={busy || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={busy || layoutPending || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
               {ocr && <div className="w-full sm:w-auto sm:min-w-56">
                 <PdfSelect label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy || !ocrStatus?.available}
                   onChange={setOcrLanguage} options={[
@@ -317,12 +342,13 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
                     ...(ocrStatus?.languages ?? []).map((code) => ({ value: code, label: languageName(code) })),
                   ]} />
               </div>}
+              {files.some((file) => /\.pdf$/i.test(file.name)) && <p className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.previousOcr")}</p>}
               {ocrStatus && !ocrStatus.available && <span className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.ocrUnavailable")}</span>}
             </div>
             <div className="ms-auto flex w-full items-center justify-end gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none"><label htmlFor="pdf-workspace-filename" className="sr-only">{t("pdfWorkspace.filename")}</label>
               <Input id="pdf-workspace-filename" value={filename} disabled={busy} onChange={(event) => setFilename(event.target.value)} className="min-w-0 sm:w-44" aria-label={t("pdfWorkspace.filename")} /><span className="shrink-0 text-sm text-muted-foreground">.pdf</span></div>
-              <Button type="button" className="min-w-0 px-2 sm:px-4" disabled={busy || !pages.length} onClick={closeWorkspace} data-testid="pdf-workspace-save"><Check /><span className="truncate">{t("pdfWorkspace.saveSelection")}</span></Button>
+              <Button type="button" className="min-w-0 px-2 sm:px-4" disabled={busy || layoutPending || !validLayout || !pages.length} onClick={closeWorkspace} data-testid="pdf-workspace-save"><Check /><span className="truncate">{t("pdfWorkspace.saveSelection")}</span></Button>
             </div>
           </div>
         </DialogContent>

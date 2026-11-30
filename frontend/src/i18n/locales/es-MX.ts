@@ -41,6 +41,7 @@ export const esMX: TranslationSchema = {
     "ocr": "Reconocer texto (OCR)",
     "ocrLanguage": "Idioma para OCR",
     "ocrHint": "Agrega texto que se puede buscar a partir de las imágenes generadas.",
+    "previousOcr": "Al exportar, se eliminan automáticamente las capas de texto OCR existentes.",
     "ocrAuto": "Detectar idioma automáticamente",
     "refreshPreview": "Actualizar vista previa",
     "ocrUnavailable": "OCR necesita Tesseract y datos de idioma instalados en el servidor.",

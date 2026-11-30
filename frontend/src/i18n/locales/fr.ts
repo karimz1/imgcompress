@@ -41,6 +41,7 @@ export const fr: TranslationSchema = {
     "ocr": "Reconnaître le texte (OCR)",
     "ocrLanguage": "Langue de reconnaissance",
     "ocrHint": "Ajoute du texte interrogeable à partir des images produites.",
+    "previousOcr": "Les couches de texte OCR existantes sont supprimées automatiquement à l’exportation.",
     "ocrAuto": "Détecter la langue automatiquement",
     "refreshPreview": "Actualiser l’aperçu",
     "ocrUnavailable": "La reconnaissance nécessite Tesseract et des données linguistiques installés sur le serveur.",

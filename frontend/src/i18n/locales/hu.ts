@@ -41,6 +41,7 @@ export const hu: TranslationSchema = {
     "ocr": "Szövegfelismerés (OCR)",
     "ocrLanguage": "Szövegfelismerés nyelve",
     "ocrHint": "Kereshető szöveget ad hozzá a létrehozott képek alapján.",
+    "previousOcr": "A meglévő OCR-szövegrétegek exportáláskor automatikusan törlődnek.",
     "ocrAuto": "Nyelv automatikus felismerése",
     "refreshPreview": "Előnézet frissítése",
     "ocrUnavailable": "A szövegfelismeréshez Tesseract és telepített nyelvi adatok szükségesek a szerveren.",

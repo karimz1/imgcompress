@@ -41,6 +41,7 @@ export const ptBR: TranslationSchema = {
     "ocr": "Reconhecer texto (OCR)",
     "ocrLanguage": "Idioma do OCR",
     "ocrHint": "Adiciona texto pesquisável a partir das imagens geradas.",
+    "previousOcr": "As camadas de texto OCR existentes são removidas automaticamente na exportação.",
     "ocrAuto": "Detectar idioma automaticamente",
     "refreshPreview": "Atualizar visualização",
     "ocrUnavailable": "O OCR precisa do Tesseract e de dados de idioma instalados no servidor.",

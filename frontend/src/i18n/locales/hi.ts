@@ -41,6 +41,7 @@ export const hi: TranslationSchema = {
     "ocr": "टेक्स्ट पहचानें (OCR)",
     "ocrLanguage": "टेक्स्ट पहचान की भाषा",
     "ocrHint": "बनाई गई तस्वीरों से खोजने योग्य टेक्स्ट जोड़ता है।",
+    "previousOcr": "निर्यात के दौरान मौजूदा OCR टेक्स्ट परतें अपने आप हट जाती हैं।",
     "ocrAuto": "भाषा अपने आप पहचानें",
     "refreshPreview": "पूर्वावलोकन अपडेट करें",
     "ocrUnavailable": "OCR के लिए सर्वर पर Tesseract और भाषा डेटा स्थापित होना चाहिए।",

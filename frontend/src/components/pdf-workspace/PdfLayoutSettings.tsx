@@ -1,6 +1,5 @@
 import { PdfSelect } from "./PdfSelect";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { PDF_QUALITY_OPTIONS } from "@/lib/pdfQuality";
 import type { PdfWorkspaceSettings } from "@/lib/pdfWorkspace";
 
@@ -21,10 +20,9 @@ interface Props {
   draft: PdfWorkspaceSettings;
   busy: boolean;
   onChange: (settings: PdfWorkspaceSettings) => void;
-  onApply: () => void;
 }
 
-export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: Props) {
+export function PdfLayoutSettings({ settings, draft, busy, onChange }: Props) {
   const { t } = useTranslation();
   const paper = (preset: string) => t(`form.pdfPreset.options.${presets[preset]}`);
   const quality = (value: string) => t(`form.pdfQuality.options.${value}`);
@@ -38,12 +36,12 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: 
   }
 
   return (
-    <details className="text-sm">
+    <details open className="text-sm">
       <summary className="cursor-pointer">
         <span className="font-medium">{t("pdfWorkspace.usingSettings")}</span>
-        <span className="ms-2 text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{summary.join(" · ")}</span>
+        <span className="ms-2 text-xs text-muted-foreground" aria-live="polite" data-testid="pdf-workspace-settings">{summary.join(" · ")}</span>
       </summary>
-      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-6">
+      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-5">
         <div className="grid min-w-0 gap-1">
           <label htmlFor="workspace-preset">{t("form.pdfPreset.label")}</label>
           <PdfSelect id="workspace-preset" testId="pdf-workspace-preset" label={t("form.pdfPreset.label")}
@@ -61,7 +59,7 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: 
         {presetActive && <>
           <label className="grid gap-1">
             {t("form.pdfMargin.label")} (mm)
-            <input type="number" min={0} max={20} value={draft.pdf_margin_mm} placeholder="10"
+            <input type="number" min={0} max={20} value={draft.pdf_margin_mm} placeholder="10" aria-invalid={margin < 0 || margin > 20}
               className="h-8 w-full rounded border bg-background px-2"
               onChange={(event) => onChange({ ...draft, pdf_margin_mm: event.target.value })} />
           </label>
@@ -77,9 +75,6 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: 
             {t("form.pdfPaginate.label")}
           </label>
         </>}
-        <Button type="button" size="sm" variant="outline" data-testid="pdf-workspace-refresh"
-          disabled={JSON.stringify(settings) === JSON.stringify(draft) || (presetActive && (margin < 0 || margin > 20))}
-          onClick={onApply}>{t("pdfWorkspace.refreshPreview")}</Button>
       </fieldset>
     </details>
   );

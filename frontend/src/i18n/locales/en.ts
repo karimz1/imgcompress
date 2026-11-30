@@ -39,6 +39,7 @@ export const en = {
     "ocr": "Recognize text (OCR)",
     "ocrLanguage": "OCR language",
     "ocrHint": "Adds searchable text from the rendered images.",
+    "previousOcr": "Existing OCR text layers are automatically removed during export.",
     "ocrAuto": "Detect language automatically",
     "refreshPreview": "Update preview",
     "ocrUnavailable": "OCR requires Tesseract and installed language data on the server.",
