@@ -10,7 +10,10 @@
    */
    "postCreateCommand": "npm i pnpm -g && pip install -r .devcontainer/requirements-dev.txt && pnpm install --dir frontend/ && echo 'Dev container is ready!'",
     "containerEnv": {
-      "IS_RUNNING_IN_DEVCONTAINER": "true"
+      "IS_RUNNING_IN_DEVCONTAINER": "true",
+      "CODEX_SANDBOX_MODE": "danger-full-access",
+      "CODEX_APPROVAL_POLICY": "never",
+      "CODEX_NETWORK_ACCESS": "enabled"
     },
     "settings": {
         "python.defaultInterpreterPath": "/venv"

@@ -9,4 +9,11 @@ RUN set --; for lang in $IMGCOMPRESS_OCR_LANGUAGES; do set -- "$@" "tesseract-oc
 COPY requirements-dev.txt .
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r requirements-dev.txt
+
+# Install Codex CLI
+ENV PATH="/root/.local/bin:${PATH}"
+RUN curl -fsSL https://chatgpt.com/codex/install.sh | sh
+# Verify installation
+RUN codex --version
+
 ENTRYPOINT ["/bin/sh"]
