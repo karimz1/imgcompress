@@ -44,7 +44,6 @@ export const es: TranslationSchema = {
     "ocrLanguage": "Idioma de OCR",
     "ocrHint": "Añade texto buscable a partir de las imágenes generadas.",
     "ocrAuto": "Detectar idioma automáticamente",
-    "ocrLanguagePacks": "Paquetes de idiomas de OCR",
     "refreshPreview": "Actualizar vista previa",
     "ocrUnavailable": "OCR requiere Tesseract y datos de idioma instalados en el servidor.",
     "rasterHint": "Cada página se reconstruye desde una imagen. No se copian scripts, adjuntos ni contenido interactivo del original.",

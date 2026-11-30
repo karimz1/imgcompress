@@ -42,7 +42,6 @@ export const zhCN: TranslationSchema = {
     "ocrLanguage": "文字识别语言",
     "ocrHint": "从生成的图片中识别并添加可搜索的文字。",
     "ocrAuto": "自动检测语言",
-    "ocrLanguagePacks": "OCR 语言包",
     "refreshPreview": "更新预览",
     "ocrUnavailable": "OCR 需要在服务器上安装 Tesseract 和语言数据。",
     "rasterHint": "每一页均从图片重新生成，不复制原文件的脚本、附件或交互内容。",

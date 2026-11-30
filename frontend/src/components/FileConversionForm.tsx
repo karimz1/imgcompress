@@ -29,6 +29,7 @@ import {
 
 import { SupportedFormatsDialog } from "@/components/SupportedFormatsDialog";
 import { InputFileBadge } from "@/components/InputFileBadge";
+import { pdfSelectMenuClass } from "@/components/pdf-workspace/PdfSelect";
 import { PdfWorkspace } from "@/components/PdfWorkspace";
 import { CropDialog } from "@/components/crop/CropDialog";
 import { clampCrop, CropConfig, isCropableFile, isCropUnsupportedFile, isSvgFile } from "@/lib/crop";
@@ -564,7 +565,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           >
             <SelectValue placeholder={t("form.outputFormat.placeholder")} />
           </SelectTrigger>
-          <SelectContent className={selectSurface}>
+          <SelectContent className={pdfSelectMenuClass}>
             <SelectItem value="jpeg">{t("form.outputFormat.options.jpeg")}</SelectItem>
             <SelectItem value="png">{t("form.outputFormat.options.png")}</SelectItem>
             <SelectItem value="avif">{t("form.outputFormat.options.avif")}</SelectItem>
@@ -621,7 +622,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             <SelectTrigger id="pdfQuality" data-testid="pdf-quality-select" className={cn(selectSurface, "focus:border-blue-500 focus:ring-2 focus:ring-blue-500")}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               {PDF_QUALITY_OPTIONS.map((option) => (
                 <SelectItem
                   key={option}
@@ -666,7 +667,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             >
               <SelectValue placeholder={t("form.pdfPreset.options.original")} />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               <SelectItem value="original">{t("form.pdfPreset.options.original")}</SelectItem>
               <SelectItem value="a4-auto">{t("form.pdfPreset.options.a4Auto")}</SelectItem>
               <SelectItem value="a4-portrait">{t("form.pdfPreset.options.a4Portrait")}</SelectItem>
@@ -714,7 +715,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             >
               <SelectValue placeholder={t("form.pdfScale.options.fit")} />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               <SelectItem value="fit">{t("form.pdfScale.options.fit")}</SelectItem>
               <SelectItem value="fill">{t("form.pdfScale.options.fill")}</SelectItem>
             </SelectContent>

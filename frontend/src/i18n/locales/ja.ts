@@ -42,7 +42,6 @@ export const ja: TranslationSchema = {
     "ocrLanguage": "文字認識の言語",
     "ocrHint": "生成した画像から検索可能な文字を追加します。",
     "ocrAuto": "言語を自動検出",
-    "ocrLanguagePacks": "OCR 言語パック",
     "refreshPreview": "プレビューを更新",
     "ocrUnavailable": "OCR にはサーバーに Tesseract と言語データをインストールする必要があります。",
     "rasterHint": "各ページを画像から再作成します。元のスクリプト、添付ファイル、対話型コンテンツはコピーされません。",

@@ -237,7 +237,10 @@ test("workspace paper settings refresh the preview and preserve edits for export
   await cards.nth(1).getByRole("button", { name: /^Delete/ }).click();
   await cards.last().getByRole("button", { name: /^Rotate/ }).click();
   await workspace.locator("summary").filter({ hasText: "Output settings" }).click();
-  await workspace.getByTestId("pdf-workspace-preset").selectOption("letter-portrait");
+  const preset = workspace.getByTestId("pdf-workspace-preset");
+  await preset.focus();
+  await preset.press("Enter");
+  await page.getByRole("option", { name: "Letter Portrait", exact: true }).click();
   await workspace.getByTestId("pdf-workspace-refresh").click();
   await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("Letter Portrait");
   await expect(cards).toHaveCount(2);
@@ -260,8 +263,11 @@ test("optional OCR sends the selected installed language and retains pages on fa
   await expect(ocr).toBeEnabled();
   await ocr.check();
   const language = workspace.getByLabel("OCR language", { exact: true });
-  await expect(language).toHaveValue("auto");
-  await language.selectOption("deu");
+  await expect(language).toHaveText("Detect language automatically");
+  await language.click();
+  const german = page.getByRole("option", { name: "German", exact: true });
+  await expect(german).toBeVisible();
+  await german.click();
   await page.route("**/api/v1/pdf/merge", async (route) => {
     const body = route.request().postDataBuffer()!.toString();
     expect(body).toContain('name="ocr"\r\n\r\ntrue');
@@ -369,10 +375,15 @@ test("normal conversion uses the applied selection and OCR starts unchecked and 
 });
 
 test("continuous preview supports percentage zoom, page navigation and paper sizes", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
   await start(page);
   await openFiles(page, [await pdfFile("paper-sizes.pdf", [[595, 842], [842, 595], [300, 400]])]);
   await page.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
+  await expect.poll(async () => {
+    const { width, height } = (await viewer.boundingBox())!;
+    return [Math.round(width), Math.round(height)];
+  }).toEqual([1920, 900]);
   await expect(viewer.getByTestId("pdf-preview-sheet")).toHaveCount(3);
   await expect(viewer.getByTestId("pdf-page-format").first()).toHaveText("A4 · 210 × 297 mm");
   await expect(viewer.getByTestId("pdf-page-format").nth(1)).toHaveText("A4 · 297 × 210 mm");

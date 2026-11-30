@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { usePdfPageSort } from "@/components/pdf-workspace/usePdfPageSort";
+import { PdfSelect } from "@/components/pdf-workspace/PdfSelect";
 import { PdfLayoutSettings } from "@/components/pdf-workspace/PdfLayoutSettings";
 import { PdfDocumentPreview } from "@/components/pdf-workspace/PdfDocumentPreview";
 import { cn } from "@/lib/utils";
@@ -309,8 +310,13 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
             <div className="flex w-full flex-wrap items-center gap-2 text-sm">
               <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={busy || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
               <Button type="button" variant="ghost" size="sm" className="ms-auto" disabled={busy || !pages.length} onClick={onClearSelection}>{t("pdfWorkspace.clear")}</Button>
-              {ocr && <select aria-label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy} onChange={(event) => setOcrLanguage(event.target.value)} className="rounded border bg-background px-2 py-1"><option value="auto">{t("pdfWorkspace.ocrAuto")}</option>{ocrStatus?.languages.map((language) => <option key={language} value={language}>{languageName(language)}</option>)}</select>}
-              <a href="https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html" target="_blank" rel="noreferrer" className="text-xs underline underline-offset-2">{t("pdfWorkspace.ocrLanguagePacks")}</a>
+              {ocr && <div className="w-full sm:w-auto sm:min-w-56">
+                <PdfSelect label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={busy || !ocrStatus?.available}
+                  onChange={setOcrLanguage} options={[
+                    { value: "auto", label: t("pdfWorkspace.ocrAuto") },
+                    ...(ocrStatus?.languages ?? []).map((code) => ({ value: code, label: languageName(code) })),
+                  ]} />
+              </div>}
               {ocrStatus && !ocrStatus.available && <span className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.ocrUnavailable")}</span>}
             </div>
             <div className="ms-auto flex w-full items-center justify-end gap-2">

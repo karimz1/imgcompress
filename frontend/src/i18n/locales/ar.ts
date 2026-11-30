@@ -42,7 +42,6 @@ export const ar: TranslationSchema = {
     "ocrLanguage": "لغة التعرّف على النص",
     "ocrHint": "يضيف نصًا قابلًا للبحث اعتمادًا على الصور الناتجة.",
     "ocrAuto": "اكتشاف اللغة تلقائيًا",
-    "ocrLanguagePacks": "حزم لغات OCR",
     "refreshPreview": "تحديث المعاينة",
     "ocrUnavailable": "تتطلب الميزة تثبيت Tesseract وبيانات اللغة على الخادم.",
     "rasterHint": "تُنشأ كل صفحة من صورة من جديد. لا تُنسخ النصوص البرمجية أو المرفقات أو المحتويات التفاعلية الأصلية.",

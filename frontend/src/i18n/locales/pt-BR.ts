@@ -42,7 +42,6 @@ export const ptBR: TranslationSchema = {
     "ocrLanguage": "Idioma do OCR",
     "ocrHint": "Adiciona texto pesquisável a partir das imagens geradas.",
     "ocrAuto": "Detectar idioma automaticamente",
-    "ocrLanguagePacks": "Pacotes de idiomas do OCR",
     "refreshPreview": "Atualizar visualização",
     "ocrUnavailable": "O OCR precisa do Tesseract e de dados de idioma instalados no servidor.",
     "rasterHint": "Cada página é recriada a partir de uma imagem. Scripts, anexos e conteúdo interativo do original não são copiados.",

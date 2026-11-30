@@ -169,7 +169,7 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
 
   const includeLabel = (page: WorkspacePage) => t("pdfWorkspace.include", { name: t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 }) });
   return <Dialog open={!!initialPage} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="flex h-[94dvh] w-[97vw] max-w-7xl flex-col gap-0 overflow-hidden rounded-xl p-0" data-testid="pdf-document-preview" onKeyDown={shortcuts} onEscapeKeyDown={(event) => { event.preventDefault(); event.stopPropagation(); if (!sort.isDragging()) onClose(); }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}>
+    <DialogContent className="left-0 top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:rounded-none" data-testid="pdf-document-preview" onKeyDown={shortcuts} onEscapeKeyDown={(event) => { event.preventDefault(); event.stopPropagation(); if (!sort.isDragging()) onClose(); }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}>
       <DialogHeader className="shrink-0 border-b p-3 pr-12 text-start">
         <DialogTitle className="truncate">{currentPage?.file.name ?? initialPage?.file.name}</DialogTitle>
         <DialogDescription>{t("pdfWorkspace.pageOf", { page: visiblePages.length ? currentIndex + 1 : 0, total: visiblePages.length })}{currentPage ? ` · ${pdfPageSizeLabel(currentPage, i18n.language)}` : ""}</DialogDescription>

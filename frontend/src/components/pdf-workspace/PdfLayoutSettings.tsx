@@ -1,3 +1,4 @@
+import { PdfSelect } from "./PdfSelect";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { PDF_QUALITY_OPTIONS } from "@/lib/pdfQuality";
@@ -42,19 +43,21 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: 
         <span className="font-medium">{t("pdfWorkspace.usingSettings")}</span>
         <span className="ms-2 text-xs text-muted-foreground" data-testid="pdf-workspace-settings">{summary.join(" · ")}</span>
       </summary>
-      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-6 [&_select]:h-8 [&_select]:w-full [&_select]:rounded [&_select]:border [&_select]:bg-background [&_select]:px-1">
-        <label className="grid gap-1">
-          {t("form.pdfPreset.label")}
-          <select data-testid="pdf-workspace-preset" value={draft.pdf_preset} onChange={(event) => onChange({ ...draft, pdf_preset: event.target.value })}>
-            {Object.keys(presets).map((preset) => <option key={preset} value={preset}>{paper(preset)}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1">
-          {t("form.pdfQuality.label")}
-          <select value={draft.pdf_quality} onChange={(event) => onChange({ ...draft, pdf_quality: event.target.value })}>
-            {PDF_QUALITY_OPTIONS.map((value) => <option key={value} value={value}>{quality(value)}</option>)}
-          </select>
-        </label>
+      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid min-w-0 gap-1">
+          <label htmlFor="workspace-preset">{t("form.pdfPreset.label")}</label>
+          <PdfSelect id="workspace-preset" testId="pdf-workspace-preset" label={t("form.pdfPreset.label")}
+            value={draft.pdf_preset} disabled={busy}
+            onChange={(next) => onChange({ ...draft, pdf_preset: next })}
+            options={Object.keys(presets).map((value) => ({ value, label: paper(value) }))} />
+        </div>
+        <div className="grid min-w-0 gap-1">
+          <label htmlFor="workspace-quality">{t("form.pdfQuality.label")}</label>
+          <PdfSelect id="workspace-quality" label={t("form.pdfQuality.label")}
+            value={draft.pdf_quality} disabled={busy}
+            onChange={(next) => onChange({ ...draft, pdf_quality: next })}
+            options={PDF_QUALITY_OPTIONS.map((value) => ({ value, label: quality(value) }))} />
+        </div>
         {presetActive && <>
           <label className="grid gap-1">
             {t("form.pdfMargin.label")} (mm)
@@ -62,14 +65,13 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange, onApply }: 
               className="h-8 w-full rounded border bg-background px-2"
               onChange={(event) => onChange({ ...draft, pdf_margin_mm: event.target.value })} />
           </label>
-          <label className="grid gap-1">
-            {t("form.pdfScale.label")}
-            <select disabled={draft.pdf_paginate} value={draft.pdf_paginate ? "fit" : draft.pdf_scale}
-              onChange={(event) => onChange({ ...draft, pdf_scale: event.target.value })}>
-              <option value="fit">{scale("fit")}</option>
-              <option value="fill">{scale("fill")}</option>
-            </select>
-          </label>
+          <div className="grid min-w-0 gap-1">
+            <label htmlFor="workspace-scale">{t("form.pdfScale.label")}</label>
+            <PdfSelect id="workspace-scale" label={t("form.pdfScale.label")}
+              value={draft.pdf_paginate ? "fit" : draft.pdf_scale} disabled={busy || draft.pdf_paginate}
+              onChange={(next) => onChange({ ...draft, pdf_scale: next })}
+              options={["fit", "fill"].map((value) => ({ value, label: scale(value) }))} />
+          </div>
           <label className="flex items-center gap-2 self-center">
             <input type="checkbox" checked={draft.pdf_paginate} onChange={(event) => onChange({ ...draft, pdf_paginate: event.target.checked })} />
             {t("form.pdfPaginate.label")}

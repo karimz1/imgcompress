@@ -36,7 +36,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 - Dragging works on the thumbnail and surrounding non-interactive card area. Cards follow the pointer and neighboring pages animate into place.
 - Keep checkbox exclusion, rotation, delete, undo, and move buttons usable independently of dragging. Touch users can hold and drag; Escape cancels a drag without closing the editor.
 - Enlarge and delete controls are visible on each thumbnail.
-- The enlarged document viewer scrolls through the ordered pages continuously and provides previous/next, a page number field, and a thumbnail navigation rail on wider screens.
+- The enlarged document viewer fills the browser viewport and scrolls through the ordered pages continuously and provides previous/next, a page number field, and a thumbnail navigation rail on wider screens.
 - The enlarged viewer's thumbnail rail has an include/exclude checkbox for every page. The same checkbox is available by each full-size page so it works on narrow screens too. Both update the editor's shared selection immediately.
 - Marking pages is separate from including them in the output. Click marks one page, Shift+click marks a range, Ctrl/Cmd+click adds or removes individual marks, and Ctrl/Cmd+A marks all visible pages. Space includes the marked pages if any are excluded, otherwise excludes them. Keep native text-field shortcuts intact.
 - Show a marked-page count, batch include/exclude and move actions, and a discoverable shortcut hint in the viewer. Marked pages can be reordered together by dragging their thumbnails or using the move buttons. Escape cancels a drag without closing the viewer.
@@ -52,7 +52,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 - Rebuild exported pages from raster images. Do not copy source PDF scripts, attachments or interactive objects.
 - OCR is optional and off by default. Do not automatically focus/highlight its checkbox or add an extra tooltip.
 - Local OCR recognizes the newly rendered pixels and adds a fresh searchable text layer. It does not reuse source PDF text.
-- Keep OCR unavailable with a clear inline explanation when Tesseract or language data is missing. The language menu defaults to automatic detection from each page’s rendered pixels and supports selecting any enabled, installed model. Link to the upstream language packs for manual installation. Docker and dev images build with English and German by default. The `IMGCOMPRESS_OCR_LANGUAGES` build argument accepts space-separated Debian Tesseract language codes. The runtime environment variable with the same name limits the enabled models to installed codes.
+- Keep OCR unavailable with a clear inline explanation when Tesseract or language data is missing. The language menu defaults to automatic detection from each page’s rendered pixels and supports selecting any enabled, installed model. Keep server-side language installation guidance in the backend documentation. Docker and dev images build with English and German by default. The `IMGCOMPRESS_OCR_LANGUAGES` build argument accepts space-separated Debian Tesseract language codes. The runtime environment variable with the same name limits the enabled models to installed codes.
 
 ## Errors and validation
 

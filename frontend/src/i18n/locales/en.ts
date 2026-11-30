@@ -40,7 +40,6 @@ export const en = {
     "ocrLanguage": "OCR language",
     "ocrHint": "Adds searchable text from the rendered images.",
     "ocrAuto": "Detect language automatically",
-    "ocrLanguagePacks": "OCR language packs",
     "refreshPreview": "Update preview",
     "ocrUnavailable": "OCR requires Tesseract and installed language data on the server.",
     "rasterHint": "Every page is rebuilt from an image. Original scripts, attachments and interactive content are not copied.",
