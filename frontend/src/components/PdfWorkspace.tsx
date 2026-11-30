@@ -305,12 +305,12 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
           event.preventDefault(); setDropActive(false);
           if (!editingLocked && event.dataTransfer.files.length) void addFiles(Array.from(event.dataTransfer.files), [...pages, ...deletedPages], settings, true);
         }}>
-          <DialogHeader className="shrink-0 border-b px-4 py-4 text-start dark:border-blue-900 dark:bg-blue-950">
+          <DialogHeader className="shrink-0 border-b px-4 py-2.5 text-start sm:py-4 dark:border-blue-900 dark:bg-blue-950">
             <div className="absolute end-12 top-2"><ThemeToggle /></div>
-            <DialogTitle ref={workspaceTitle} tabIndex={-1} className="pe-24 outline-none">{t("pdfWorkspace.title")}</DialogTitle>
+            <DialogTitle ref={workspaceTitle} tabIndex={-1} className="min-h-8 pe-24 text-base leading-tight outline-none sm:min-h-0 sm:text-lg">{t("pdfWorkspace.title")}</DialogTitle>
           </DialogHeader>
           <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] xl:grid-cols-[clamp(12rem,16vw,17rem)_minmax(0,1fr)_clamp(13rem,17vw,18rem)] xl:grid-rows-[minmax(0,1fr)]">
-            <aside data-testid="pdf-workspace-layout-panel" className="max-h-[32dvh] space-y-3 overflow-auto border-b px-4 py-3 xl:max-h-none xl:border-b-0 xl:border-e xl:dark:bg-blue-950/35">
+            <aside data-testid="pdf-workspace-layout-panel" className="max-h-[32dvh] space-y-2 overflow-auto border-b px-3 py-2 xl:max-h-none xl:space-y-3 xl:px-4 xl:py-3 xl:border-b-0 xl:border-e xl:dark:bg-blue-950/35">
               <PdfLayoutSettings settings={settings} draft={draftSettings} busy={busy} onChange={changeLayout} />
               <DialogDescription className="text-xs leading-relaxed">{t("pdfWorkspace.description")}</DialogDescription>
               {files.length > 0 && <details className="border-t pt-2 text-xs">
@@ -325,16 +325,16 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
               </details>}
             </aside>
             <section className="flex min-h-0 min-w-0 flex-col" data-testid="pdf-workspace-canvas">
-              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2 sm:gap-2 max-sm:[&_button]:h-7 max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs">
                 <input ref={input} type="file" multiple accept={PDF_WORKSPACE_ACCEPT} className="sr-only" aria-label={t("pdfWorkspace.add")} data-testid="pdf-workspace-input" disabled={editingLocked} onChange={(event) => {
                   void addFiles(Array.from(event.target.files ?? []), [...pages, ...deletedPages], settings, true); event.target.value = "";
                 }} />
-                <Button type="button" size="sm" disabled={editingLocked} onClick={() => input.current?.click()}><Plus />{t("pdfWorkspace.add")}</Button>
+                <Button type="button" size="sm" className="order-[-2] sm:order-none" disabled={editingLocked} onClick={() => input.current?.click()}><Plus />{t("pdfWorkspace.add")}</Button>
                 <Button type="button" size="sm" variant="outline" disabled={editingLocked || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: true })))}>{t("pdfWorkspace.selectAll")}</Button>
                 <Button type="button" size="sm" variant="outline" disabled={editingLocked || !pages.length} onClick={() => updatePages((current) => current.map((page) => ({ ...page, included: false })))}>{t("pdfWorkspace.deselectAll")}</Button>
                 <Button type="button" size="sm" variant="ghost" disabled={editingLocked || pages.length === selected.length} onClick={() => deletePages((page) => !page.included)}><Trash2 />{t("pdfWorkspace.removeExcluded")}</Button>
                 {removed && <Button type="button" size="sm" variant="ghost" disabled={editingLocked} onClick={() => { setPages(removed.pages); setDeletedPages(removed.deletedPages); setRemoved(null); }}><Undo2 />{t("pdfWorkspace.undo")}</Button>}
-                <span className="ms-auto text-sm text-muted-foreground" aria-live="polite" data-testid="pdf-workspace-count">{t("pdfWorkspace.summary", { selected: selected.length, total: pages.length })}</span>
+                <span className="order-[-1] ms-auto text-xs text-muted-foreground sm:order-none sm:text-sm" aria-live="polite" data-testid="pdf-workspace-count">{t("pdfWorkspace.summary", { selected: selected.length, total: pages.length })}</span>
               </div>
               {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto whitespace-pre-wrap border-b bg-red-500/10 px-5 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
               <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -389,10 +389,10 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
                 )}
               </div>
             </section>
-            <aside data-testid="pdf-workspace-actions-panel" className="max-h-[43dvh] min-h-0 space-y-3 overflow-auto border-t p-3 sm:px-4 xl:flex xl:max-h-none xl:flex-col xl:border-s xl:border-t-0 xl:dark:bg-blue-950/35">
-              <div className="grid justify-items-start gap-2 text-sm">
+            <aside data-testid="pdf-workspace-actions-panel" className="max-h-[43dvh] min-h-0 space-y-2 overflow-auto border-t p-3 sm:space-y-3 sm:px-4 xl:flex xl:max-h-none xl:flex-col xl:border-s xl:border-t-0 xl:dark:bg-blue-950/35">
+              <div className="grid justify-items-start gap-1.5 text-sm">
                 <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ocr} disabled={editingLocked || !ocrStatus?.available} onChange={(event) => setOcr(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.ocr")}</label>
-                {ocr && <div className="w-full max-w-xs ps-6">
+                {ocr && <div className="w-full max-w-xs ps-6 xl:ps-0">
                   <PdfSelect label={t("pdfWorkspace.ocrLanguage")} value={ocrLanguage} disabled={editingLocked || !ocrStatus?.available}
                     onChange={setOcrLanguage} options={[
                       { value: "auto", label: t("pdfWorkspace.ocrAuto") },
@@ -402,8 +402,8 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
                 {files.some((file) => /\.pdf$/i.test(file.name)) && <p className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.previousOcr")}</p>}
                 {ocrStatus && !ocrStatus.available && <span className="w-full text-xs text-muted-foreground">{t("pdfWorkspace.ocrUnavailable")}</span>}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 xl:mt-auto xl:flex-col xl:items-stretch">
-                <div className="flex flex-wrap gap-2 xl:flex-col xl:[&_button]:justify-start">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 xl:mt-auto xl:pt-3 xl:flex-col xl:items-stretch">
+                <div className="flex flex-wrap gap-2 max-sm:[&_button]:h-8 max-sm:[&_button]:gap-1 max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs xl:flex-col xl:[&_button]:justify-start">
                   <Button type="button" variant="outline" size="sm" disabled={editingLocked || !baseline} onClick={(event) => requestConfirmation("discard", event)}>
                     <Undo2 aria-hidden="true" />{t("pdfWorkspace.discardEdits")}
                   </Button>
