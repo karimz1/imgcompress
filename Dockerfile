@@ -108,7 +108,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         echo "apt-get update transient failure (attempt $i/5), retrying in 15s..."; \
         sleep 15; \
     done && \
-    set --; for lang in $IMGCOMPRESS_OCR_LANGUAGES; do set -- "$@" "tesseract-ocr-$lang"; done; \
+    set --; for lang in $IMGCOMPRESS_OCR_LANGUAGES; do set -- "$@" "tesseract-ocr-$(printf '%s' "$lang" | tr '_' '-')"; done; \
     apt-get install -y --no-install-recommends --allow-downgrades gcc-14-base libgcc-s1 \
         ghostscript libcairo2 tesseract-ocr "$@" \
         libjpeg62-turbo libpng16-16 libtiff6 libwebp7 libopenjp2-7 \
