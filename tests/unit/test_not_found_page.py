@@ -11,7 +11,7 @@ from backend.image_converter.presentation.web.server import app
 BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"}
 CURL = {"Accept": "*/*"}
 JSON = {"Accept": "application/json"}
-UNKNOWN = ["/api/", "/api/foo", "/api/v1/nope", "/random", "/some/deep/page"]
+UNKNOWN = ["/api/", "/api/d", "/api/foo", "/api/v1/nope", "/random", "/some/deep/page"]
 MODES = {
     "default": {},
     "public": {"ENABLE_PUBLIC_API": "true"},
@@ -19,6 +19,7 @@ MODES = {
 }
 HOME = 'href="/"'
 DOCS = 'href="/api/v1/docs"'
+OFFICIAL_DOCS = 'https://imgcompress.karimzouine.com/docs'
 
 
 @pytest.fixture
@@ -44,6 +45,7 @@ def test_When_BrowserOpensUnknownUrl_Expect_404Page(client_for, mode, path):
     assert response.mimetype == "text/html"
     page = response.get_data(as_text=True)
     assert "Page not found" in page
+    assert f'href="{OFFICIAL_DOCS}">ImgCompress documentation</a>' in page
     assert 'class="imgc-header"' in page
     assert "/api/v1/docs/logo.webp" in page
     assert "/api/v1/docs/mascot.webp" in page
@@ -92,13 +94,13 @@ def test_When_ApiOnly_Expect_OnlyTheDocsLink(client_for):
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_When_404PageIsShown_Expect_NoDashesNoLocalhostOnlyRelativeLinks(client_for, mode):
+def test_When_404PageIsShown_Expect_RelativeContainerLinksAndOfficialDocumentation(client_for, mode):
     page = client_for(mode).get("/random", headers=BROWSER).get_data(as_text=True)
 
     assert "\u2014" not in page and "\u2013" not in page
     assert "localhost" not in page and "127.0.0.1" not in page
     for link in re.findall(r'(?:href|src)="([^"]+)"', page):
-        assert link.startswith("/"), link
+        assert link.startswith("/") or link in {OFFICIAL_DOCS, f"{OFFICIAL_DOCS}/configuration", f"{OFFICIAL_DOCS}/rest-api"}, link
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -129,3 +131,20 @@ def test_When_KnownJobIsMissing_Expect_TheEndpointsOwnJson404EvenForBrowsers(cli
 
     assert response.status_code in (401, 404)
     assert response.is_json
+
+
+@pytest.mark.parametrize(("mode", "web_ui", "public_api"), [
+    ("default", True, False), ("public", True, True), ("api_only", False, True),
+])
+def test_instance_settings_report_effective_flags(client_for, monkeypatch, mode, web_ui, public_api):
+    monkeypatch.setenv("DISABLE_STORAGE_MANAGEMENT", "true")
+    monkeypatch.setenv("DISABLE_LOGO", "true")
+    monkeypatch.setenv("DISABLE_UPDATE_CHECK", "false")
+    page = client_for(mode).get("/api/d", headers=BROWSER).get_data(as_text=True)
+    for label, enabled in (
+        ("Web UI", web_ui), ("Public API", public_api), ("Storage management", False),
+        ("Web UI logo", False), ("Update checks", True),
+    ):
+        assert f'<dt>{label}</dt><dd data-enabled="{str(enabled).lower()}">{"On" if enabled else "Off"}</dd>' in page
+    assert f'href="{OFFICIAL_DOCS}/configuration"' in page
+    assert f'href="{OFFICIAL_DOCS}/rest-api"' in page

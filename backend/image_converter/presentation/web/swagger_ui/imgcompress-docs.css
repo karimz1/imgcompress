@@ -49,3 +49,12 @@ body { margin: 0; background: #fafafa; }
 }
 .imgc-button:hover { background: #0d47a1; }
 .imgc-link { color: #1565c0; font-weight: 700; }
+
+.imgc-instance { margin: 24px auto 0; padding: 14px 16px; border: 1px solid #cdd5e2; border-radius: 12px; text-align: left; }
+.imgc-instance summary { cursor: pointer; font-weight: 700; }
+.imgc-instance dl { display: grid; gap: 6px; margin: 16px 0 12px; }
+.imgc-instance dl div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.imgc-instance dd { margin: 0; padding: 2px 10px; border-radius: 999px; background: #eef1f5; color: #39445a; font-size: 14px; font-weight: 700; }
+.imgc-instance dd[data-enabled="true"] { background: #dcfce7; color: #14532d; }
+.imgc-instance p { margin: 0; font-size: 14px; }
+.imgc-instance .imgc-actions { justify-content: flex-start; gap: 8px 16px; margin-top: 12px; font-size: 14px; }
