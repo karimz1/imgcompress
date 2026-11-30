@@ -280,7 +280,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   }
 
   function closeWorkspace() {
-    if (importing.current || layoutPending) return;
+    controller.current?.abort();
     if (layoutEdited.current) onChangeSettings(settings);
     if (pages.length || removed || imported.current.size) onSaveSelection(selectionSnapshot());
     setOpen(false);

@@ -124,9 +124,18 @@ export async function previewPdfSource(file: File, signal: AbortSignal, page?: n
   if (page !== undefined) body.append("page", String(page));
   if (side !== undefined) body.append("side", String(side));
   if (settings) appendPdfSettings(body, settings);
-  const response = await fetch("/api/v1/pdf/preview", { method: "POST", body, signal });
-  if (!response.ok) throw new Error(await pdfResponseError(response));
-  return (await response.json()).pages;
+  signal.throwIfAborted();
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const headers = { "X-PDF-Preview-Token": token };
+  const cancel = () => { void fetch("/api/v1/pdf/preview/cancel", { method: "POST", headers, keepalive: true }).catch(() => {}); };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const response = await fetch("/api/v1/pdf/preview", { method: "POST", body, signal, headers });
+    if (!response.ok) throw new Error(await pdfResponseError(response));
+    return (await response.json()).pages;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
 export async function pdfResponseError(response: Response): Promise<string> {

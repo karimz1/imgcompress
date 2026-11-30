@@ -287,6 +287,71 @@ test("PDF preview uses the selected paper format and can return to original size
   await expect(page.getByTestId("pdf-workspace-settings")).toContainText("Original (keep proportions)");
 });
 
+for (const mode of ["initial import", "layout refresh", "full-size preview"] as const) {
+  test(`closing during ${mode} cancels its pending render`, async ({ page }) => {
+    const fullscreen = mode === "full-size preview";
+    const initial = mode === "initial import";
+    await page.addInitScript(() => {
+      const fetchOriginal = window.fetch;
+      window.fetch = (input, init) => {
+        if (input === "/api/v1/pdf/preview" && init?.signal) {
+          const token = new Headers(init.headers).get("X-PDF-Preview-Token");
+          if (token) init.signal.addEventListener("abort", () => {
+            document.documentElement.dataset.abortedPdfPreviews =
+              `${document.documentElement.dataset.abortedPdfPreviews ?? ""} ${token}`;
+          }, { once: true });
+        }
+        return fetchOriginal(input, init);
+      };
+    });
+    await start(page);
+    const files = [await pdfFile("cancel-preview.pdf", [[595, 842], [595, 842], [595, 842]])];
+    if (initial) await page.getByTestId("dropzone-input").setInputFiles(files);
+    else await openFiles(page, files);
+    const workspace = page.getByTestId("pdf-workspace");
+    let release!: () => void;
+    const waitForClose = new Promise<void>((resolve) => { release = resolve; });
+    const tokens = new Set<string>();
+    const canceled = new Set<string>();
+    await page.route("**/api/v1/pdf/preview", async (route) => {
+      tokens.add((await route.request().headerValue("X-PDF-Preview-Token"))!);
+      await waitForClose;
+      await route.abort().catch(() => {});
+    });
+    await page.route("**/api/v1/pdf/preview/cancel", async (route) => {
+      canceled.add((await route.request().headerValue("X-PDF-Preview-Token"))!);
+      await route.fulfill({ status: 204 });
+    });
+    const dialog = fullscreen ? page.getByTestId("pdf-document-preview") : workspace;
+    try {
+      const rendering = page.waitForRequest((request) => request.url().endsWith("/api/v1/pdf/preview"));
+      if (initial) await page.getByTestId("pdf-workspace-open").click();
+      else if (fullscreen) await workspace.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
+      else {
+        await workspace.getByTestId("pdf-workspace-preset").click();
+        await page.getByRole("option", { name: "A4 Portrait", exact: true }).click();
+      }
+      await rendering;
+      await expect(dialog.getByTestId(fullscreen ? "pdf-detail-progress" : "pdf-preview-loading")).toBeVisible();
+      await dialog.getByTestId("dialog-close").click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => tokens.size > 0 && [...tokens].every((token) => !!token && canceled.has(token))).toBe(true);
+      const aborted = (await page.locator("html").getAttribute("data-aborted-pdf-previews"))?.trim().split(" ");
+      expect(aborted).toEqual(expect.arrayContaining([...tokens]));
+      if (fullscreen) await expect(workspace).toBeVisible();
+      else if (initial) {
+        await expect(page.getByTestId("dropzone-added-file")).toHaveText("cancel-preview.pdf");
+        await expect(page.getByTestId("pdf-selection-summary")).toHaveCount(0);
+      } else {
+        await expect(page.locator("#pdfPreset")).toContainText("Original");
+        await expect(page.getByTestId("pdf-selection-summary")).toContainText("3 pages");
+      }
+    } finally {
+      release();
+    }
+  });
+}
+
 test("workspace paper settings refresh the preview and preserve edits for export", async ({ page }) => {
   await start(page);
   await page.locator("#pdfPreset").click();
@@ -715,6 +780,9 @@ test("Ctrl+wheel reuses sharp source detail and dragging pans with a hand cursor
   await expect.poll(() => raster.evaluate((image) => (image as HTMLImageElement).naturalHeight)).toBeGreaterThan(4096);
   await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
   const originalRaster = await raster.getAttribute("src");
+  await viewer.getByRole("button", { name: /^Rotate/ }).click();
+  await expect(detail.getByTestId("pdf-page-format")).toHaveText("A4 · 297 × 210 mm");
+  await expect(raster).toHaveAttribute("src", originalRaster!);
   const light = viewer.getByRole("button", { name: "Switch to light theme" });
   const darkChrome = await viewer.evaluate((node) => getComputedStyle(node).backgroundColor);
   await expect(raster.locator("..")).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -751,6 +819,8 @@ test("Ctrl+wheel reuses sharp source detail and dragging pans with a hand cursor
   expect(requests).toEqual(Array<number>(6).fill(1));
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
+  await expect(workspace.getByTestId("pdf-workspace-page").first().locator("img"))
+    .toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
   await workspace.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   await expect(raster).toHaveAttribute("src", originalRaster!);
   await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
