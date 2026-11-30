@@ -79,7 +79,7 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
   const [currentId, setCurrentId] = useState("");
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const anchor = useRef("");
-  const [hideExcluded, setHideExcluded] = useState(false);
+  const [pageFilter, setPageFilter] = useState<{ entry: WorkspacePage | null; hideExcluded: boolean } | null>(null);
   const [mode, setMode] = useState<"page" | "width" | "custom">("page");
   const [percent, setPercent] = useState(100);
   const [zoomDraft, setZoomDraft] = useState("100");
@@ -90,10 +90,13 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
   const suppressPanClick = useRef(false);
   const scrollFrame = useRef(0);
   const zoomFrame = useRef(0);
+  // An explicit preview click on an excluded page opens it so it can still be reviewed.
+  const hideExcluded = pageFilter?.entry === initialPage ? pageFilter.hideExcluded : initialPage?.included !== false;
   const visiblePages = hideExcluded ? pages.filter((page) => page.included) : pages;
-  const completed = pages.filter(({ id }) => detailCache.images.has(id) || (settled?.cache === detailCache && settled.ids.has(id)));
-  const warming = !!initialPage && !detailCache.full && completed.length < pages.length;
-  const nextDetailId = warming ? pages.find(({ id }) => !detailCache.images.has(id) && !(settled?.cache === detailCache && settled.ids.has(id)))?.id : null;
+  const isPrepared = ({ id }: WorkspacePage) => detailCache.images.has(id) || (settled?.cache === detailCache && settled.ids.has(id));
+  const completed = visiblePages.filter(isPrepared);
+  const warming = !!initialPage && !detailCache.full && completed.length < visiblePages.length;
+  const nextDetailId = warming ? visiblePages.find((page) => !isPrepared(page))?.id : null;
   useEffect(() => {
     const active = new Set(pages.map(({ id }) => id));
     for (const id of detailCache.images.keys()) if (!active.has(id)) detailCache.images.delete(id);
@@ -112,10 +115,10 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
   const sort = usePdfPageSort(pages, onChange, !initialPage, selected);
 
   useEffect(() => {
-    if (!initialPage) return;
+    if (!initialPage) { setPageFilter(null); return; }
     setCurrentId(initialPage.id); setMarked(new Set([initialPage.id]));
     anchor.current = initialPage.id;
-    setHideExcluded(false); setMode("page");
+    setMode("page");
   }, [initialPage]);
   useEffect(() => { if (mode !== "custom") setZoomDraft(String(displayedZoom)); }, [displayedZoom, mode]);
   useEffect(() => setPageDraft(String(currentIndex + 1)), [currentIndex]);
@@ -233,7 +236,7 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
           <span className="text-sm">/ {visiblePages.length}</span>
           <Button type="button" size="icon" variant="ghost" className="h-9 w-9" disabled={!visiblePages.length || currentIndex === visiblePages.length - 1} aria-label={t("pdfWorkspace.nextPage")} onClick={() => goTo(currentIndex + 1)}><ArrowRight /></Button>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={hideExcluded} onChange={(event) => setHideExcluded(event.target.checked)} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.hideExcluded")}</label>
+        <label className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={hideExcluded} onChange={(event) => setPageFilter({ entry: initialPage, hideExcluded: event.target.checked })} className="h-4 w-4 accent-blue-600" />{t("pdfWorkspace.hideExcluded")}</label>
         <div className="flex items-center gap-1">
           <Button type="button" size="icon" variant="ghost" className="h-9 w-9" disabled={displayedZoom <= 10} aria-label={t("pdfWorkspace.zoomOut")} onClick={() => changeZoom(displayedZoom - 25)}><Minus /></Button>
           <Input type="number" min={10} max={400} step={25} className="h-9 w-[4.5rem] text-center" aria-label={t("pdfWorkspace.zoom")} value={zoomDraft} onChange={(event) => setZoomDraft(event.target.value)} onBlur={(event) => { if (Number(event.currentTarget.value) !== displayedZoom) changeZoom(Number(event.currentTarget.value)); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); changeZoom(Number(event.currentTarget.value)); } }} /><span className="text-sm">%</span>
@@ -309,7 +312,7 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
       {warming && <div className="absolute inset-0 z-10 grid place-items-center bg-background/80 px-4 backdrop-blur-sm dark:bg-blue-950/85">
         <p role="status" data-testid="pdf-detail-progress" className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3 text-sm font-medium shadow-lg">
           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-          {t("pdfWorkspace.refreshPreview")} <span className="tabular-nums">{completed.length} / {pages.length}</span>
+          {t("pdfWorkspace.refreshPreview")} <span className="tabular-nums">{completed.length} / {visiblePages.length}</span>
         </p>
       </div>}
     </DialogContent>

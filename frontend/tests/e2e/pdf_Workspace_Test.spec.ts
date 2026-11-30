@@ -587,6 +587,7 @@ test("viewer supports range and additive marking, Space and Ctrl+A without steal
   const workspace = page.getByTestId("pdf-workspace");
   await workspace.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
+  await viewer.getByRole("checkbox", { name: "Hide excluded pages", exact: true }).uncheck();
   const thumbnails = viewer.getByTestId("pdf-preview-thumbnail");
   await thumbnails.first().getByRole("button").click();
   await thumbnails.nth(2).getByRole("button").click({ modifiers: ["Shift"] });
@@ -617,23 +618,33 @@ test("viewer supports range and additive marking, Space and Ctrl+A without steal
   await expect(viewer.getByTestId("pdf-preview-shortcuts")).toContainText("Shift+click");
 });
 
-test("hiding excluded pages previews only the result and restores pages without losing choices", async ({ page }) => {
+test("the viewer defaults to exported pages and can reveal excluded pages", async ({ page }) => {
   await start(page);
   await openFiles(page, [await pdfFile("result-preview.pdf", [[595, 842], [595, 842], [595, 842]])]);
   const workspace = page.getByTestId("pdf-workspace");
   await workspace.getByTestId("pdf-workspace-page").nth(1).getByRole("checkbox").uncheck();
+  const rendered = new Set<number>();
+  await page.route("**/api/v1/pdf/preview", async (route) => {
+    const index = route.request().postDataBuffer()?.toString("latin1").match(/name="page"\r\n\r\n(\d+)/)?.[1];
+    if (index !== undefined) rendered.add(Number(index));
+    await route.fallback();
+  });
   await workspace.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
   const hide = viewer.getByRole("checkbox", { name: "Hide excluded pages", exact: true });
-  await hide.check();
+  await expect(hide).toBeChecked();
   await expect(viewer.getByTestId("pdf-preview-sheet")).toHaveCount(2);
   await expect(viewer.getByTestId("pdf-preview-thumbnail")).toHaveCount(2);
+  await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
+  expect([...rendered].sort()).toEqual([0, 2]);
   await viewer.getByTestId("pdf-preview-scroll").focus();
   await page.keyboard.press("Control+a"); await page.keyboard.press("Space");
   await expect(viewer.getByTestId("pdf-preview-sheet")).toHaveCount(0);
   await expect(viewer.getByText(/No included pages/)).toBeVisible();
   await hide.uncheck();
   await expect(viewer.getByTestId("pdf-preview-sheet")).toHaveCount(3);
+  await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
+  expect([...rendered].sort()).toEqual([0, 1, 2]);
   const thumbnails = viewer.getByTestId("pdf-preview-thumbnail");
   for (let i = 0; i < 3; i++) await expect(thumbnails.nth(i).getByRole("checkbox")).not.toBeChecked();
   await thumbnails.nth(1).getByRole("checkbox").check();
@@ -747,6 +758,7 @@ test("clicking a full-size page marks it and Escape cancels viewer reordering wi
   await openFiles(page, [await pdfFile("cancel-viewer-drag.pdf", [[300, 400], [320, 420], [340, 440]])]);
   await page.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
+  await viewer.getByRole("checkbox", { name: "Hide excluded pages", exact: true }).uncheck();
   await viewer.getByRole("button", { name: "Next page", exact: true }).click();
   await viewer.getByTestId("pdf-preview-sheet").nth(1).locator("div").last().click();
   await expect(viewer.getByTestId("pdf-preview-sheet").nth(1)).toHaveAttribute("data-marked", "true");
