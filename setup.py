@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name='image_converter',
-    version='1.0.0',
+    version='1.1.0',
     description='A tool to convert images to JPEG with optional resizing.',
     author='Karim Zouine',
     author_email='mails.karimzouine@gmail.com',

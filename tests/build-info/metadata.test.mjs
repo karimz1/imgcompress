@@ -49,3 +49,13 @@ test('invalid metadata fails safely and a missing file can fall back to the old 
   assert.equal(parseBuildInfo({ ...createBuildInfo(input), commit: 'javascript:bad' }), null);
   assert.equal(parseBuildInfo({ ...createBuildInfo(input), builtAt: 'invalid' }), null);
 });
+
+test('local builds use the project version while tagged releases retain their tag version', () => {
+  const markdown = '## v1.0.0 — 2026-10-01\n';
+  const local = createBuildInfo({ markdown, projectVersion: '1.1.0' });
+  assert.equal(local.version, '1.1.0');
+  assert.equal(local.baseVersion, '1.0.0');
+  assert.equal(local.channel, 'local');
+  const tagged = createBuildInfo({ markdown, projectVersion: '1.1.0', ref: 'refs/tags/release_1.0.0' });
+  assert.equal(tagged.version, '1.0.0');
+});
