@@ -16,7 +16,7 @@ export const hi: TranslationSchema = {
     "createPdf": "PDF बनाएँ",
     "editSelection": "संपादन जारी रखें",
     "discardEdits": "बदलाव छोड़ें",
-    "confirmDiscard": "एडिटर खोलते समय का पेज चयन और सेटिंग वापस लाएँ?",
+    "confirmDiscard": "सभी आयातित पेज मूल क्रम में वापस लाएँ और इस सत्र में बदली गई सेटिंग रीसेट करें?",
     "confirmClear": "पेज का चयन और बदलाव मिट जाएंगे। आयात की गई फ़ाइलें बनी रहेंगी।",
     "discardSelection": "चयन छोड़ें",
     "drawerTrigger": "तैयार PDF · {{count}} पन्ने",

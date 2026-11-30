@@ -140,7 +140,7 @@ test("includes current imports, keeps edits on close, and supports removal with 
   await expect(filename).toHaveValue("unsaved");
   await discard.click();
   await discardConfirmation.getByRole("button", { name: "Discard edits", exact: true }).click();
-  await expect(cards.nth(1).getByRole("checkbox")).not.toBeChecked();
+  await expect(cards.nth(1).getByRole("checkbox")).toBeChecked();
   await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("Original");
   await expect(filename).toHaveValue("merged");
   await expect(workspace).toBeVisible();
@@ -156,6 +156,38 @@ test("includes current imports, keeps edits on close, and supports removal with 
   await expect(workspace).toBeVisible();
   await expect(page.getByTestId("pdf-workspace-save")).toBeDisabled();
 });
+
+for (const remaining of [1, 0]) {
+  test(`discard restores all imported PDF pages with ${remaining} pages remaining`, async ({ page }) => {
+    await start(page);
+    await openFiles(page, [await pdfFile("restore.pdf", [[300, 400], [320, 420], [340, 440]])]);
+    const workspace = page.getByTestId("pdf-workspace");
+    const cards = workspace.getByTestId("pdf-workspace-page");
+    await expect(cards).toHaveCount(3);
+    await cards.first().getByRole("button", { name: /^Rotate/ }).click();
+    for (let i = 0; i < 3 - remaining; i++) {
+      await cards.last().getByRole("button", { name: /^Delete/ }).click();
+    }
+    await workspace.getByTestId("dialog-close").click();
+    await page.getByTestId("pdf-workspace-open").click();
+    await expect(cards).toHaveCount(remaining);
+    const discard = workspace.getByRole("button", { name: "Discard edits", exact: true });
+    const confirmation = page.getByRole("alertdialog", { name: "Discard edits" });
+    await discard.click();
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(cards).toHaveCount(remaining);
+    await discard.click();
+    await confirmation.getByRole("button", { name: "Discard edits", exact: true }).click();
+    await expect(workspace).toBeVisible();
+    await expect(cards).toHaveCount(3);
+    for (const [index, card] of (await cards.all()).entries()) {
+      await expect(card.getByText(`Source page ${index + 1}`, { exact: true })).toBeVisible();
+      await expect(card.getByRole("checkbox")).toBeChecked();
+      await expect(card.locator("img")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    }
+  });
+}
 
 test("keeps valid pages after a bad import and permits retrying a failed export", async ({ page }) => {
   await start(page);

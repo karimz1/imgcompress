@@ -16,7 +16,7 @@ export const hu: TranslationSchema = {
     "createPdf": "PDF készítése",
     "editSelection": "Szerkesztés folytatása",
     "discardEdits": "Módosítások elvetése",
-    "confirmDiscard": "Visszaállítja a szerkesztő megnyitásakor érvényes oldalkijelölést és beállításokat?",
+    "confirmDiscard": "Visszaállítja az összes importált oldalt eredeti sorrendben és alaphelyzetbe állítja az e munkamenetben módosított beállításokat?",
     "confirmClear": "Az oldalkijelölés és a szerkesztések törlődnek. Az importált fájlok megmaradnak.",
     "discardSelection": "Kijelölés elvetése",
     "drawerTrigger": "Előkészített PDF · {{count}} oldal",

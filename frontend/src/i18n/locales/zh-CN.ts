@@ -16,7 +16,7 @@ export const zhCN: TranslationSchema = {
     "createPdf": "创建 PDF",
     "editSelection": "继续编辑页面",
     "discardEdits": "撤销编辑",
-    "confirmDiscard": "恢复打开编辑器时的页面选择和设置吗？",
+    "confirmDiscard": "是否按原顺序恢复所有已导入页面，并重置本次会话中更改的设置？",
     "confirmClear": "将清除页面选择和编辑。已导入的文件会保留。",
     "discardSelection": "放弃页面选择",
     "drawerTrigger": "待创建 PDF · {{count}} 页",

@@ -16,7 +16,7 @@ export const ar: TranslationSchema = {
     "createPdf": "إنشاء PDF",
     "editSelection": "متابعة التحرير",
     "discardEdits": "تجاهل التعديلات",
-    "confirmDiscard": "استعادة تحديد الصفحات والإعدادات كما كانت عند فتح المحرر؟",
+    "confirmDiscard": "استعادة جميع الصفحات المستوردة بترتيبها الأصلي وإعادة ضبط إعدادات هذه الجلسة؟",
     "confirmClear": "سيتم مسح تحديد الصفحات وتعديلاتها. ستبقى الملفات المستوردة.",
     "discardSelection": "إلغاء التحديد",
     "drawerTrigger": "ملف PDF جاهز للإنشاء · {{count}} صفحة",

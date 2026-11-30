@@ -16,7 +16,7 @@ export const ja: TranslationSchema = {
     "createPdf": "PDF を作成",
     "editSelection": "編集を続ける",
     "discardEdits": "編集を破棄",
-    "confirmDiscard": "エディターを開いたときのページ選択と設定に戻しますか？",
+    "confirmDiscard": "取り込んだすべてのページを元の順序に戻し、このセッションで変更した設定をリセットしますか？",
     "confirmClear": "ページの選択と編集が消去されます。取り込んだファイルは残ります。",
     "discardSelection": "選択を破棄",
     "drawerTrigger": "準備済み PDF · {{count}} ページ",

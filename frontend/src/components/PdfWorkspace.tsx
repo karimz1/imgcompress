@@ -247,14 +247,16 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
   function discardEdits() {
     if (!baseline || editingLocked) return;
     const { selection, sources } = baseline;
-    const retained = new Set(currentFiles.current);
-    const restoredPages = selection.pages.filter((page) => retained.has(page.file));
-    const restoredDeleted = (selection.deletedPages ?? []).filter((page) => retained.has(page.file));
-    imported.current = new Set([...sources].filter((file) => retained.has(file)));
+    const sourceOrder = new Map(currentFiles.current.map((file, index) => [file, index]));
+    const restoredPages = [...selection.pages, ...(selection.deletedPages ?? [])]
+      .filter((page) => sourceOrder.has(page.file))
+      .sort((a, b) => sourceOrder.get(a.file)! - sourceOrder.get(b.file)! || a.page - b.page)
+      .map((page) => ({ ...page, included: true, rotation: 0 }));
+    imported.current = new Set([...sources].filter((file) => sourceOrder.has(file)));
     preparedSettings.current = JSON.stringify(selection.settings);
     layoutEdited.current = false;
     setPages(restoredPages);
-    setDeletedPages(restoredDeleted);
+    setDeletedPages([]);
     setSettings(selection.settings);
     setDraftSettings(selection.settings);
     setFilename(selection.filename);
@@ -262,7 +264,7 @@ export function PdfWorkspace({ files, onAddFiles, onRemoveFile, disabled, visibl
     setOcrLanguage(selection.language);
     setRemoved(null);
     setError(null);
-    void addFiles(currentFiles.current, [...restoredPages, ...restoredDeleted], selection.settings);
+    void addFiles(currentFiles.current, restoredPages, selection.settings);
   }
 
   function requestConfirmation(action: "clear" | "discard", event: React.MouseEvent<HTMLButtonElement>) {

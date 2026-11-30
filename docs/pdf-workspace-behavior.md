@@ -12,7 +12,7 @@ This is the behavior contract agreed with the user. The PDF workspace is part of
 ## Editor and selection lifecycle
 
 - Closing the editor, including X and Escape, applies the current valid selection, like the other ImgCompress editors. An explicit **Apply selection** button may do the same.
-- Applying or closing does not generate or download a PDF. **Discard edits** asks for confirmation, restores the selection and settings from when the workspace was opened and keeps the editor open. **Clear workspace** and clearing the saved selection ask for confirmation and keep the shared source files.
+- Applying or closing does not generate or download a PDF. **Discard edits** asks for confirmation, restores all imported pages in source order with zero rotation and inclusion enabled, resets settings changed since opening, and keeps the editor open. **Clear workspace** and clearing the saved selection ask for confirmation and keep the shared source files.
 - The workspace is an editor. Start export from the main create/convert action; show finished files in the existing downloads drawer.
 - Keep the selection in memory after successful conversion and across layout changes. Only explicit Clear/discard or a full reload removes it.
 - The main PDF panel clearly displays that a selection exists, its page count, and a Clear action.

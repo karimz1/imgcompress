@@ -18,7 +18,7 @@ export const es: TranslationSchema = {
     "createPdf": "Crear PDF",
     "editSelection": "Seguir editando",
     "discardEdits": "Descartar cambios",
-    "confirmDiscard": "¿Restaurar la selección y los ajustes de cuando abriste el editor?",
+    "confirmDiscard": "¿Restaurar todas las páginas importadas en su orden original y restablecer los ajustes de esta sesión?",
     "confirmClear": "Se borrarán la selección y los cambios de las páginas. Los archivos importados se conservarán.",
     "discardSelection": "Descartar selección",
     "drawerTrigger": "PDF preparado · {{count}} páginas",

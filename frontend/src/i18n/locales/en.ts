@@ -14,7 +14,7 @@ export const en = {
     "createPdf": "Create PDF",
     "editSelection": "Keep editing",
     "discardEdits": "Discard edits",
-    "confirmDiscard": "Restore the page selection and settings from when you opened the editor?",
+    "confirmDiscard": "Restore all imported pages in their original order and reset the settings changed in this session?",
     "confirmClear": "This clears page selections and edits. The imported files will stay.",
     "discardSelection": "Discard selection",
     "drawerTrigger": "Prepared PDF · {{count}} pages",
