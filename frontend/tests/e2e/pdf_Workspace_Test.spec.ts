@@ -74,6 +74,12 @@ test("combines images and PDF pages with exclusions, drag ordering and rotation"
   const cards = workspace.getByTestId("pdf-workspace-page");
   await expect(cards).toHaveCount(5);
   await expect(page.getByTestId("pdf-workspace-save")).toBeEnabled();
+  const layoutPanel = (await workspace.getByTestId("pdf-workspace-layout-panel").boundingBox())!;
+  const canvas = (await workspace.getByTestId("pdf-workspace-canvas").boundingBox())!;
+  const actionsPanel = (await workspace.getByTestId("pdf-workspace-actions-panel").boundingBox())!;
+  expect(layoutPanel.x).toBeLessThan(canvas.x);
+  expect(actionsPanel.x).toBeGreaterThan(canvas.x);
+  await expect.poll(async () => Math.round((await workspace.boundingBox())!.width)).toBe(page.viewportSize()!.width);
   await cards.nth(1).getByRole("checkbox").uncheck();
   const thumbnail = await cards.last().getByTestId("pdf-workspace-thumbnail").boundingBox();
   const target = await cards.first().getByTestId("pdf-workspace-thumbnail").boundingBox();
@@ -121,8 +127,33 @@ test("includes current imports, keeps edits on close, and supports removal with 
   await page.getByTestId("pdf-workspace-open").click();
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(1).getByRole("checkbox")).not.toBeChecked();
-  await workspace.getByRole("button", { name: "Clear workspace", exact: true }).click();
+  await cards.nth(1).getByRole("checkbox").check();
+  const filename = workspace.getByRole("textbox", { name: "File name", exact: true });
+  await filename.fill("unsaved");
+  await workspace.getByTestId("pdf-workspace-preset").click();
+  await page.getByRole("option", { name: "A4 Portrait", exact: true }).click();
+  await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("A4 Portrait");
+  const discard = workspace.getByRole("button", { name: "Discard edits", exact: true });
+  const discardConfirmation = page.getByRole("alertdialog", { name: "Discard edits" });
+  await discard.click();
+  await discardConfirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(filename).toHaveValue("unsaved");
+  await discard.click();
+  await discardConfirmation.getByRole("button", { name: "Discard edits", exact: true }).click();
+  await expect(cards.nth(1).getByRole("checkbox")).not.toBeChecked();
+  await expect(workspace.getByTestId("pdf-workspace-settings")).toContainText("Original");
+  await expect(filename).toHaveValue("merged");
+  await expect(workspace).toBeVisible();
+  const clear = workspace.getByRole("button", { name: "Clear workspace", exact: true });
+  const confirmation = page.getByRole("alertdialog", { name: "Clear workspace" });
+  await clear.click();
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(cards).toHaveCount(3);
+  await clear.click();
+  await confirmation.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(cards).toHaveCount(0);
+  await expect(workspace).toBeVisible();
   await expect(page.getByTestId("pdf-workspace-save")).toBeDisabled();
 });
 
@@ -151,7 +182,7 @@ test("keeps valid pages after a bad import and permits retrying a failed export"
   expect(result.getPageCount()).toBe(2);
 });
 
-test("supports touch-sized layouts, move buttons, and enlarged previews", async ({ page }, info) => {
+test("supports touch-sized layouts and enlarged previews", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page);
   await openFiles(page, [
@@ -161,9 +192,8 @@ test("supports touch-sized layouts, move buttons, and enlarged previews", async 
   const cards = workspace.getByTestId("pdf-workspace-page");
   await expect(cards).toHaveCount(2);
   await expect(page.getByTestId("pdf-workspace-save")).toBeEnabled();
-  await cards.last().getByRole("button", { name: /^Move .* earlier/ }).click();
-  await expect(cards.first()).toContainText("mobile.pdf");
-  await cards.first().getByRole("button", { name: /^Preview/ }).click();
+  await expect(workspace.getByRole("button", { name: /^Move .*(earlier|later)/ })).toHaveCount(0);
+  await cards.last().getByRole("button", { name: /^Preview/ }).click();
   const preview = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "mobile.pdf", exact: true }) });
   await expect(preview.getByTestId("pdf-preview-page-image").first()).toBeVisible();
   await page.keyboard.press("Escape");
@@ -175,6 +205,9 @@ test("supports touch-sized layouts, move buttons, and enlarged previews", async 
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(391);
   }).toPass({ timeout: 3000 });
   expect(await workspace.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const canvas = (await workspace.getByTestId("pdf-workspace-canvas").boundingBox())!;
+  const actions = (await workspace.getByTestId("pdf-workspace-actions-panel").boundingBox())!;
+  expect(actions.y).toBeGreaterThan(canvas.y);
   await expect(page.getByTestId("pdf-workspace-save")).toBeInViewport();
   await workspace.screenshot({ path: info.outputPath("pdf-workspace-mobile.png") });
 });
@@ -297,6 +330,10 @@ test("optional OCR sends the selected installed language and retains pages on fa
   await ocr.check();
   const language = workspace.getByLabel("OCR language", { exact: true });
   await expect(language).toHaveText("Detect language automatically");
+  const checkboxBox = (await ocr.boundingBox())!;
+  const languageBox = (await language.boundingBox())!;
+  expect(languageBox.y).toBeGreaterThan(checkboxBox.y + checkboxBox.height);
+  expect(languageBox.x - checkboxBox.x).toBeLessThanOrEqual(32);
   await language.click();
   const german = page.getByRole("option", { name: "German", exact: true });
   await expect(german).toBeVisible();
@@ -467,6 +504,7 @@ test("selection survives repeated creation and preset changes until Clear or rel
   await expect(workspace.getByTestId("pdf-workspace-page").nth(1).getByRole("checkbox")).not.toBeChecked();
   await workspace.getByTestId("dialog-close").click();
   await page.getByTestId("pdf-selection-clear").click();
+  await page.getByRole("alertdialog", { name: "Clear workspace" }).getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.getByTestId("pdf-selection-summary")).toHaveCount(0);
   await page.getByTestId("pdf-workspace-open").click();
   await expect(workspace.getByTestId("pdf-workspace-page")).toHaveCount(3);
@@ -605,31 +643,43 @@ test("hiding excluded pages previews only the result and restores pages without 
   await expect(workspace.getByTestId("pdf-workspace-count")).toHaveText("1 of 3 pages included");
 });
 
-test("Ctrl+wheel zooms sharp source detail and dragging pans with a hand cursor", async ({ page }, info) => {
+test("Ctrl+wheel reuses sharp source detail and dragging pans with a hand cursor", async ({ page }, info) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await start(page);
-  await openFiles(page, [await pdfFile("sharp-zoom.pdf", [[595, 842], [595, 842]])]);
+  await openFiles(page, [await pdfFile("sharp-zoom.pdf", Array.from({ length: 6 }, () => [595, 842]))]);
   let releaseDetail!: () => void;
   const holdDetail = new Promise<void>((resolve) => { releaseDetail = resolve; });
-  let heldFirstPage = false;
+  const requests = Array<number>(6).fill(0);
   await page.route("**/api/v1/pdf/preview", async (route) => {
     const body = route.request().postDataBuffer()?.toString("latin1") ?? "";
-    if (!heldFirstPage && body.includes('name="page"\r\n\r\n0\r\n')) {
-      heldFirstPage = true;
-      await holdDetail;
-    }
+    const index = body.match(/name="page"\r\n\r\n(\d+)/)?.[1];
+    if (index !== undefined && ++requests[Number(index)] === 1 && index === "0") await holdDetail;
     await route.fallback();
   });
+  const workspace = page.getByTestId("pdf-workspace");
+  await workspace.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
   await page.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
   const detail = viewer.getByTestId("pdf-preview-sheet").first();
   const raster = detail.getByTestId("pdf-preview-page-image");
   try {
-    await expect(detail.getByTestId("pdf-detail-loading")).toBeVisible();
+    await expect(viewer.getByTestId("pdf-detail-progress")).toContainText("/ 6");
     await expect(raster).toHaveCount(0);
   } finally {
     releaseDetail();
   }
-  await expect.poll(() => raster.evaluate((image) => (image as HTMLImageElement).naturalHeight)).toBeGreaterThanOrEqual(2400);
+  await expect.poll(() => raster.evaluate((image) => (image as HTMLImageElement).naturalHeight)).toBeGreaterThan(4096);
+  await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
+  const originalRaster = await raster.getAttribute("src");
+  const light = viewer.getByRole("button", { name: "Switch to light theme" });
+  const darkChrome = await viewer.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await expect(raster.locator("..")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await light.click();
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await expect(viewer).not.toHaveCSS("background-color", darkChrome);
+  await viewer.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(viewer).toHaveCSS("background-color", darkChrome);
   const zoom = viewer.getByRole("spinbutton", { name: "Zoom level", exact: true });
   const viewport = viewer.getByTestId("pdf-preview-scroll");
   await zoom.fill("100"); await zoom.press("Enter");
@@ -638,7 +688,7 @@ test("Ctrl+wheel zooms sharp source detail and dragging pans with a hand cursor"
   await expect.poll(async () => Number(await zoom.inputValue())).toBeGreaterThan(100);
   await zoom.fill("400"); await zoom.press("Enter");
   await expect(zoom).toHaveValue("400");
-  await expect.poll(async () => viewer.getByTestId("pdf-preview-page-image").first().evaluate((image) => (image as HTMLImageElement).naturalHeight)).toBeGreaterThan(4096);
+  await expect(raster).toHaveAttribute("src", originalRaster!);
   await viewport.evaluate((element) => { element.scrollLeft = 300; element.scrollTop = 300; });
   await expect(viewport).toHaveCSS("cursor", "grab");
   const box = (await viewport.boundingBox())!;
@@ -655,6 +705,13 @@ test("Ctrl+wheel zooms sharp source detail and dragging pans with a hand cursor"
   const before = await zoom.inputValue();
   await page.mouse.wheel(0, 100);
   await expect(zoom).toHaveValue(before);
+  expect(requests).toEqual(Array<number>(6).fill(1));
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await workspace.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
+  await expect(raster).toHaveAttribute("src", originalRaster!);
+  await expect(viewer.getByTestId("pdf-detail-progress")).toHaveCount(0);
+  expect(requests).toEqual(Array<number>(6).fill(1));
 });
 
 test("marked pages move together in the viewer and the final exported order matches", async ({ page }) => {
@@ -667,8 +724,8 @@ test("marked pages move together in the viewer and the final exported order matc
   const thumbnails = viewer.getByTestId("pdf-preview-thumbnail");
   await thumbnails.first().getByRole("button").click();
   await thumbnails.nth(1).getByRole("button").click({ modifiers: ["Shift"] });
-  await viewer.getByRole("button", { name: "Move marked pages later", exact: true }).click();
-  await expect(thumbnails.first().getByRole("checkbox")).toHaveAccessibleName(/page 3/);
+  await expect(viewer.getByRole("button", { name: /^Move marked pages/ })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "Next page", exact: true })).toBeVisible();
   const from = (await thumbnails.nth(1).getByRole("button").boundingBox())!;
   await thumbnails.last().scrollIntoViewIfNeeded();
   const to = (await thumbnails.last().boundingBox())!;

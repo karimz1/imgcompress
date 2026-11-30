@@ -19,7 +19,7 @@ export function PdfSelect({ label, value, options, onChange, disabled, id, testI
         className="h-9 min-w-0 border-slate-400 bg-white text-slate-950 focus:ring-blue-500 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-50">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className={pdfSelectMenuClass}>
+      <SelectContent align="start" className={pdfSelectMenuClass}>
         {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
       </SelectContent>
     </Select>

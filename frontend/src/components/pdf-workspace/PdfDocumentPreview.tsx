@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ArrowUp, ArrowDown, Loader2, Maximize, Minus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, Loader2, Maximize, Minus, Plus } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { usePdfPageSort } from "./usePdfPageSort";
 import { cn } from "@/lib/utils";
-import { movePdfPages, pdfPageDimensions, pdfPageSizeLabel, previewPdfSource, type PdfWorkspaceSettings, type WorkspacePage } from "@/lib/pdfWorkspace";
+import { pdfPageDimensions, pdfPageSizeLabel, previewPdfSource, type PdfWorkspaceSettings, type WorkspacePage } from "@/lib/pdfWorkspace";
 
 interface Props {
   pages: WorkspacePage[];
@@ -19,11 +20,27 @@ interface Props {
   returnFocus: () => void;
 }
 
+const DETAIL_CACHE_LIMIT = 96_000_000;
+
+interface DetailCache {
+  images: Map<string, string>;
+  full: boolean;
+}
+
 export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onClose, returnFocus }: Props) {
   const { t, i18n } = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
   const [viewportNode, setViewportNode] = useState<HTMLDivElement | null>(null);
   const mountViewport = useCallback((element: HTMLDivElement | null) => { viewport.current = element; setViewportNode(element); }, []);
+  const settingsKey = JSON.stringify(settings);
+  const detailCache = useMemo<DetailCache>(() => ({ images: new Map(), full: false }), [settingsKey]);
+  const [settled, setSettled] = useState<{ cache: DetailCache; ids: Set<string> }>();
+  const recordDetail = useCallback((id: string) => {
+    setSettled((previous) => {
+      const ids = previous?.cache === detailCache ? previous.ids : new Set<string>();
+      return ids.has(id) ? previous : { cache: detailCache, ids: new Set([...ids, id]) };
+    });
+  }, [detailCache]);
   const pageElements = useRef(new Map<string, HTMLElement>());
   const [currentId, setCurrentId] = useState("");
   const [marked, setMarked] = useState<Set<string>>(new Set());
@@ -40,6 +57,13 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
   const scrollFrame = useRef(0);
   const zoomFrame = useRef(0);
   const visiblePages = hideExcluded ? pages.filter((page) => page.included) : pages;
+  const completed = pages.filter(({ id }) => detailCache.images.has(id) || (settled?.cache === detailCache && settled.ids.has(id)));
+  const warming = !!initialPage && !detailCache.full && completed.length < pages.length;
+  const nextDetailId = warming ? pages.find(({ id }) => !detailCache.images.has(id) && !(settled?.cache === detailCache && settled.ids.has(id)))?.id : null;
+  useEffect(() => {
+    const active = new Set(pages.map(({ id }) => id));
+    for (const id of detailCache.images.keys()) if (!active.has(id)) detailCache.images.delete(id);
+  }, [detailCache, pages]);
   const visibleIds = new Set(visiblePages.map((page) => page.id));
   const selected = new Set([...marked].filter((id) => visibleIds.has(id)));
   const currentIndex = Math.max(0, visiblePages.findIndex((page) => page.id === currentId));
@@ -106,13 +130,6 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
     onChange((items) => items.map((page) => ids.has(page.id) ? { ...page, included: include } : page));
   }
 
-  function moveMarked(direction: -1 | 1) {
-    const indices = visiblePages.flatMap((page, index) => selected.has(page.id) ? [index] : []);
-    const index = direction < 0 ? Math.min(...indices) - 1 : Math.max(...indices) + 1;
-    const target = visiblePages[index];
-    if (target) onChange((items) => movePdfPages(items, selected, target.id));
-  }
-
   function changeZoom(value: number, point?: { x: number; y: number }) {
     const next = Math.round(Math.max(10, Math.min(400, Number.isFinite(value) ? value : 100)));
     if (next === displayedZoom) { setZoomDraft(String(next)); return; }
@@ -169,12 +186,13 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
 
   const includeLabel = (page: WorkspacePage) => t("pdfWorkspace.include", { name: t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 }) });
   return <Dialog open={!!initialPage} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="left-0 top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:rounded-none" data-testid="pdf-document-preview" onKeyDown={shortcuts} onEscapeKeyDown={(event) => { event.preventDefault(); event.stopPropagation(); if (!sort.isDragging()) onClose(); }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}>
-      <DialogHeader className="shrink-0 border-b p-3 pr-12 text-start">
+    <DialogContent className="left-0 top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:rounded-none dark:bg-blue-950 [&>[data-testid=dialog-close]]:z-30" data-testid="pdf-document-preview" onKeyDown={warming ? undefined : shortcuts} onEscapeKeyDown={(event) => { event.preventDefault(); event.stopPropagation(); if (!sort.isDragging()) onClose(); }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}>
+      <DialogHeader className="relative z-20 shrink-0 border-b p-3 pe-28 text-start dark:border-blue-900">
+        <div className="absolute end-12 top-2"><ThemeToggle /></div>
         <DialogTitle className="truncate">{currentPage?.file.name ?? initialPage?.file.name}</DialogTitle>
         <DialogDescription>{t("pdfWorkspace.pageOf", { page: visiblePages.length ? currentIndex + 1 : 0, total: visiblePages.length })}{currentPage ? ` · ${pdfPageSizeLabel(currentPage, i18n.language)}` : ""}</DialogDescription>
       </DialogHeader>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b p-2" data-testid="pdf-preview-toolbar">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b p-2" data-testid="pdf-preview-toolbar" inert={warming}>
         <div className="flex items-center gap-1">
           <Button type="button" size="icon" variant="ghost" className="h-9 w-9" disabled={!visiblePages.length || currentIndex === 0} aria-label={t("pdfWorkspace.previousPage")} onClick={() => goTo(currentIndex - 1)}><ArrowLeft /></Button>
           <Input type="number" min={1} max={visiblePages.length} disabled={!visiblePages.length} className="h-9 w-16 text-center" aria-label={t("pdfWorkspace.goToPage")} value={visiblePages.length ? pageDraft : "0"} onChange={(event) => setPageDraft(event.target.value)} onBlur={() => { if (Number(pageDraft) !== currentIndex + 1) goTo(Number(pageDraft) - 1 || 0); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); goTo(Number(pageDraft) - 1 || 0); } }} />
@@ -190,14 +208,12 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
           <Button type="button" size="icon" variant={mode === "width" ? "secondary" : "ghost"} className="h-9 w-9" aria-label={t("pdfWorkspace.fitWidth")} title={t("pdfWorkspace.fitWidth")} onClick={() => setMode("width")}><ArrowLeftRight /></Button>
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">
+      <div inert={warming} className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">
         <span aria-live="polite" data-testid="pdf-preview-marked">{t("pdfWorkspace.markedPages", { count: selected.size })}</span>
         <Button type="button" size="sm" variant="ghost" disabled={!selected.size} onClick={() => toggleIncluded(selected)}>{t("pdfWorkspace.toggleMarked")}</Button>
-        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={!selected.size || selected.has(visiblePages[0]?.id)} aria-label={t("pdfWorkspace.moveMarkedEarlier")} onClick={() => moveMarked(-1)}><ArrowUp /></Button>
-        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={!selected.size || selected.has(visiblePages.at(-1)?.id ?? "")} aria-label={t("pdfWorkspace.moveMarkedLater")} onClick={() => moveMarked(1)}><ArrowDown /></Button>
         <details className="ms-auto max-w-full text-muted-foreground"><summary className="cursor-pointer py-1">{t("pdfWorkspace.shortcuts")}</summary><p className="max-w-2xl pb-2" data-testid="pdf-preview-shortcuts">{t("pdfWorkspace.shortcutHelp")}</p></details>
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div inert={warming} className="flex min-h-0 flex-1">
         <aside ref={sort.scrollRef} className="hidden w-36 shrink-0 overflow-auto border-e bg-muted/30 p-3 md:block" aria-label={t("pdfWorkspace.pageNavigation")}>
           <div ref={sort.gridRef} className="relative space-y-3" onClickCapture={sort.onClickCapture}>
             {visiblePages.map((page, index) => <div key={page.id} data-page-id={page.id} onPointerDown={(event) => sort.onPointerDown(event, page.id)} onTouchStart={(event) => sort.onTouchStart(event, page.id)} onDragStart={(event) => event.preventDefault()} className={cn("relative select-none rounded border text-xs", selected.has(page.id) ? "border-blue-500 bg-blue-500/10 ring-1 ring-blue-500" : "border-transparent hover:border-muted-foreground", sort.dragged === page.id && "opacity-20")} data-testid="pdf-preview-thumbnail" data-marked={selected.has(page.id)}>
@@ -209,7 +225,7 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
             </div>)}
           </div>
         </aside>
-        <div ref={mountViewport} className={cn("min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y select-none overflow-auto overscroll-contain bg-slate-100 outline-offset-[-2px] dark:bg-slate-900", panning ? "cursor-grabbing" : "cursor-grab")} data-testid="pdf-preview-scroll" onScroll={() => {
+        <div ref={mountViewport} className={cn("min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y select-none overflow-auto overscroll-contain bg-slate-100 outline-offset-[-2px] dark:bg-slate-950", panning ? "cursor-grabbing" : "cursor-grab")} data-testid="pdf-preview-scroll" onScroll={() => {
           cancelAnimationFrame(scrollFrame.current);
           scrollFrame.current = requestAnimationFrame(() => {
             if (!viewport.current) return;
@@ -251,59 +267,91 @@ export function PdfDocumentPreview({ pages, initialPage, settings, onChange, onC
           <div className="relative flex min-w-full w-max flex-col items-center gap-6 p-4 sm:p-6">
             {visiblePages.map((page, index) => <section key={page.id} ref={(element) => { if (element) pageElements.current.set(page.id, element); else pageElements.current.delete(page.id); }} className="shrink-0" data-testid="pdf-preview-sheet" data-preview-page={page.id} data-marked={selected.has(page.id)}>
               <label className="mb-2 flex max-w-full cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" checked={page.included} onChange={() => toggleIncluded(new Set([page.id]))} aria-label={includeLabel(page)} className="h-4 w-4 accent-blue-600" /><span>{t("pdfWorkspace.pageOf", { page: index + 1, total: visiblePages.length })} · <span data-testid="pdf-page-format">{pdfPageSizeLabel(page, i18n.language)}</span>{!page.included ? ` · ${t("pdfWorkspace.excluded")}` : ""}</span></label>
-              <PageImage page={page} settings={settings} viewport={viewport} zoom={zoom} marked={selected.has(page.id)} />
+              <PageImage page={page} settings={settings} viewport={viewport} cache={detailCache} preload={nextDetailId === page.id} onSettled={recordDetail} zoom={zoom} marked={selected.has(page.id)} />
             </section>)}
           </div>
         </div>
       </div>
+      {warming && <div className="absolute inset-0 z-10 grid place-items-center bg-background/80 px-4 backdrop-blur-sm dark:bg-blue-950/85">
+        <p role="status" data-testid="pdf-detail-progress" className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3 text-sm font-medium shadow-lg">
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+          {t("pdfWorkspace.refreshPreview")} <span className="tabular-nums">{completed.length} / {pages.length}</span>
+        </p>
+      </div>}
     </DialogContent>
   </Dialog>;
 }
 
-function PageImage({ page, settings, viewport, zoom, marked }: { page: WorkspacePage; settings: PdfWorkspaceSettings; viewport: React.RefObject<HTMLDivElement | null>; zoom: number; marked: boolean }) {
+function PageImage({ page, settings, viewport, cache, preload, onSettled, zoom, marked }: { page: WorkspacePage; settings: PdfWorkspaceSettings; viewport: React.RefObject<HTMLDivElement | null>; cache: DetailCache; preload: boolean; onSettled: (id: string) => void; zoom: number; marked: boolean }) {
   const { t } = useTranslation();
   const element = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState(false);
-  const [preview, setPreview] = useState<{ src: string; side: number } | null>(null);
+  const visible = useRef(false);
+  const shouldLoad = nearby || preload;
+  const [preview, setPreview] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const dimensions = pdfPageDimensions(page);
   const width = dimensions.width * 4 / 3 * zoom;
   const height = dimensions.height * 4 / 3 * zoom;
-  const pixelRatio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  const requiredSide = Math.min(8192, Math.max(2400, Math.ceil(Math.max(width, height) * pixelRatio / 800) * 800));
+  const pixelRatio = useRef(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1).current;
+  const requiredSide = Math.min(8192, Math.max(2400, Math.ceil(Math.max(page.width, page.height) * 4 / 3 * 4 * pixelRatio)));
   const settingsKey = JSON.stringify(settings);
+  const cacheKey = page.id;
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), { root: viewport.current, rootMargin: "300px" });
+    const observer = new IntersectionObserver(([entry]) => {
+      visible.current = entry.isIntersecting;
+      setNearby(entry.isIntersecting);
+    }, { root: viewport.current, rootMargin: "300px" });
     if (element.current) observer.observe(element.current);
     return () => observer.disconnect();
   }, [viewport]);
-  useEffect(() => { setPreview(null); setFailed(false); }, [page.file, page.page, settingsKey]);
   useEffect(() => {
-    if (!nearby) { setPreview(null); setFailed(false); return; }
-    if (preview && preview.side >= requiredSide) return;
+    if (!shouldLoad) { setPreview(null); setFailed(false); return; }
+    const cached = cache.images.get(cacheKey);
+    if (cached) {
+      cache.images.delete(cacheKey);
+      cache.images.set(cacheKey, cached);
+      setPreview(cached);
+      onSettled(page.id);
+      return;
+    }
+    setPreview(null);
     const request = new AbortController();
     setFailed(false);
     async function renderDetail() {
       try {
         const [result] = await previewPdfSource(page.file, request.signal, page.page, JSON.parse(settingsKey), requiredSide);
         if (request.signal.aborted) return;
-        const raster = new Image();
-        raster.src = result.preview;
-        await raster.decode();
-        if (!request.signal.aborted) setPreview({ src: result.preview, side: requiredSide });
+        if (visible.current) {
+          const raster = new Image();
+          raster.src = result.preview;
+          await raster.decode();
+        }
+        if (request.signal.aborted) return;
+        const storedBytes = [...cache.images.values()].reduce((size, value) => size + value.length, 0);
+        if (storedBytes + result.preview.length > DETAIL_CACHE_LIMIT) cache.full = true;
+        if (result.preview.length <= DETAIL_CACHE_LIMIT) {
+          cache.images.set(cacheKey, result.preview);
+          let cacheSize = storedBytes + result.preview.length;
+          for (const [key, value] of cache.images) {
+            if (cacheSize <= DETAIL_CACHE_LIMIT) break;
+            cache.images.delete(key);
+            cacheSize -= value.length;
+          }
+        }
+        setPreview(result.preview);
+        onSettled(page.id);
       } catch {
-        if (!request.signal.aborted) setFailed(true);
+        if (!request.signal.aborted) { setFailed(true); onSettled(page.id); }
       }
     }
-    // Start the first detail immediately, then debounce resolution upgrades during zoom.
-    const timer = preview ? window.setTimeout(() => void renderDetail(), 150) : undefined;
-    if (!preview) void renderDetail();
-    return () => { window.clearTimeout(timer); request.abort(); };
-  }, [nearby, page.file, page.page, settingsKey, requiredSide, preview]);
+    void renderDetail();
+    return () => request.abort();
+  }, [cache, cacheKey, shouldLoad, page.file, page.page, settingsKey, requiredSide, onSettled, page.id]);
   return <div ref={element} style={{ width, height }} className={cn("relative overflow-hidden bg-white shadow-md ring-1 ring-black/10", !page.included && "opacity-50", marked && "ring-2 ring-blue-500")}>
-    {preview ? (
+    {preview && nearby ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={preview.src} alt={t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 })} draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none" data-testid="pdf-preview-page-image" style={{ width: page.width * 4 / 3 * zoom, height: page.height * 4 / 3 * zoom, transform: `translate(-50%, -50%) rotate(${page.rotation}deg)` }} />
+      <img src={preview} alt={t("pdfWorkspace.pageLabel", { name: page.file.name, page: page.page + 1 })} draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none" data-testid="pdf-preview-page-image" style={{ width: page.width * 4 / 3 * zoom, height: page.height * 4 / 3 * zoom, transform: `translate(-50%, -50%) rotate(${page.rotation}deg)` }} />
     ) : nearby && (
       <div role={failed ? "alert" : "status"} data-testid="pdf-detail-loading" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 p-3 text-center text-sm text-slate-700">
         {!failed && <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />}

@@ -138,15 +138,6 @@ export async function pdfResponseError(response: Response): Promise<string> {
   }
 }
 
-export function movePdfPage(pages: WorkspacePage[], fromId: string, toId: string): WorkspacePage[] {
-  const from = pages.findIndex((page) => page.id === fromId);
-  const to = pages.findIndex((page) => page.id === toId);
-  if (from < 0 || to < 0 || from === to) return pages;
-  const next = [...pages];
-  next.splice(to, 0, next.splice(from, 1)[0]);
-  return next;
-}
-
 /** Move a marked group together, retaining its document order. */
 export function movePdfPages(pages: WorkspacePage[], ids: ReadonlySet<string>, toId: string): WorkspacePage[] {
   if (ids.has(toId)) return pages;

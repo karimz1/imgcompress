@@ -37,11 +37,11 @@ export function PdfLayoutSettings({ settings, draft, busy, onChange }: Props) {
 
   return (
     <details open className="text-sm">
-      <summary className="cursor-pointer">
+      <summary className="cursor-pointer xl:space-y-1">
         <span className="font-medium">{t("pdfWorkspace.usingSettings")}</span>
-        <span className="ms-2 text-xs text-muted-foreground" aria-live="polite" data-testid="pdf-workspace-settings">{summary.join(" · ")}</span>
+        <span className="ms-2 text-xs text-muted-foreground xl:ms-0 xl:block" aria-live="polite" data-testid="pdf-workspace-settings">{summary.join(" · ")}</span>
       </summary>
-      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-5">
+      <fieldset disabled={busy} className="mt-2 grid max-h-[24dvh] grid-cols-2 items-end gap-2 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-5 xl:max-h-none xl:grid-cols-1 xl:gap-3 xl:border-0 xl:p-0">
         <div className="grid min-w-0 gap-1">
           <label htmlFor="workspace-preset">{t("form.pdfPreset.label")}</label>
           <PdfSelect id="workspace-preset" testId="pdf-workspace-preset" label={t("form.pdfPreset.label")}
