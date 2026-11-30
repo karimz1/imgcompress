@@ -29,6 +29,8 @@ import {
 
 import { SupportedFormatsDialog } from "@/components/SupportedFormatsDialog";
 import { InputFileBadge } from "@/components/InputFileBadge";
+import { pdfSelectMenuClass } from "@/components/pdf-workspace/PdfSelect";
+import { PdfWorkspace } from "@/components/PdfWorkspace";
 import { CropDialog } from "@/components/crop/CropDialog";
 import { clampCrop, CropConfig, isCropableFile, isCropUnsupportedFile, isSvgFile } from "@/lib/crop";
 import {
@@ -43,10 +45,18 @@ import { fileKeyOf, relativeDirOf } from "@/lib/folderPath";
 import { cn } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
 import { formatUploadLimit, useMaxUploadSizeMb } from "@/lib/uploadLimit";
+import type { PdfWorkspaceSettings, SavedPdfSelection } from "@/lib/pdfWorkspace";
 import { SkippedFilesDetails } from "@/components/SkippedFilesDetails";
 import type { ErrorMessage } from "@/models/ErrorMessage";
 
 interface FileConversionFormProps {
+  savedPdfSelection: SavedPdfSelection | null;
+  pdfClearRequest: number;
+  pdfError: string | null;
+  onClearPdfSelection: () => void;
+  onSavePdfSelection: (selection: SavedPdfSelection) => void;
+  onExportSavedPdf: (settings: PdfWorkspaceSettings) => void;
+  onAddFiles: (files: File[]) => void;
   isLoading: boolean;
   error: ErrorMessage | null;
   quality: string;
@@ -76,7 +86,7 @@ interface FileConversionFormProps {
   pdfQuality: PdfQualityOption;
   setPdfQuality: (val: PdfQualityOption) => void;
   files: File[];
-  removeFile: (name: string) => void;
+  removeFile: (file: File) => void;
   clearFileSelection: () => void;
   onSubmit: (e: React.FormEvent) => void;
 
@@ -116,6 +126,13 @@ interface FileConversionFormProps {
 }
 
 const FileConversionForm: React.FC<FileConversionFormProps> = ({
+  savedPdfSelection,
+  pdfClearRequest,
+  pdfError,
+  onClearPdfSelection,
+  onSavePdfSelection,
+  onExportSavedPdf,
+  onAddFiles,
   isLoading,
   error,
   quality,
@@ -174,6 +191,14 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
   onReportCropError,
 }) => {
   const [confirmCropRemoveFor, setConfirmCropRemoveFor] = useState<string | null>(null);
+  const workspaceSettings: PdfWorkspaceSettings = {
+    pdf_preset: pdfPreset,
+    pdf_scale: pdfScale,
+    pdf_margin_mm: pdfMarginMm,
+    pdf_paginate: pdfPaginate,
+    pdf_quality: pdfQuality,
+  };
+  const emptyPdfSelection = savedPdfSelection !== null && !savedPdfSelection.pages.some((page) => page.included);
   const { isDarkTheme } = useMountedTheme();
   const { t, i18n } = useTranslation();
   const onlySvgFiles = files.length > 0 && files.every(isSvgFile);
@@ -266,7 +291,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
       files.length > 0 && (
         <div className="mt-2 space-y-1">
           <Label>{t("form.filesList.label")}</Label>
-          {files.map((file) => {
+          {files.map((file, index) => {
             const cropUnsupported = isCropUnsupportedFile(file, cropUnsupportedExtensions);
             const cropable =
               !cropUnsupported && isCropableFile(file, supportedExtensions);
@@ -406,7 +431,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
                     size="sm"
                     type="button"
                     disabled={isLoading}
-                    onClick={() => removeFile(fileKey)}
+                    onClick={() => removeFile(file)}
                     data-testid="dropzone-remove-file-btn"
                   >
                     {t("form.filesList.removeButton")}
@@ -496,7 +521,10 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
   );
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={(event) => {
+      if (outputFormat === "pdf" && savedPdfSelection) { event.preventDefault(); onExportSavedPdf(workspaceSettings); }
+      else onSubmit(event);
+    }} className="space-y-4">
       <div className="flex justify-end">
         <SupportedFormatsDialog
           supportedExtensions={supportedExtensions}
@@ -536,7 +564,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           >
             <SelectValue placeholder={t("form.outputFormat.placeholder")} />
           </SelectTrigger>
-          <SelectContent className={selectSurface}>
+          <SelectContent className={pdfSelectMenuClass}>
             <SelectItem value="jpeg">{t("form.outputFormat.options.jpeg")}</SelectItem>
             <SelectItem value="png">{t("form.outputFormat.options.png")}</SelectItem>
             <SelectItem value="avif">{t("form.outputFormat.options.avif")}</SelectItem>
@@ -579,7 +607,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             <SelectTrigger id="pdfQuality" data-testid="pdf-quality-select" className={cn(selectSurface, "focus:border-blue-500 focus:ring-2 focus:ring-blue-500")}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               {PDF_QUALITY_OPTIONS.map((option) => (
                 <SelectItem
                   key={option}
@@ -624,7 +652,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             >
               <SelectValue placeholder={t("form.pdfPreset.options.original")} />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               <SelectItem value="original">{t("form.pdfPreset.options.original")}</SelectItem>
               <SelectItem value="a4-auto">{t("form.pdfPreset.options.a4Auto")}</SelectItem>
               <SelectItem value="a4-portrait">{t("form.pdfPreset.options.a4Portrait")}</SelectItem>
@@ -672,7 +700,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             >
               <SelectValue placeholder={t("form.pdfScale.options.fit")} />
             </SelectTrigger>
-            <SelectContent className={selectSurface}>
+            <SelectContent className={pdfSelectMenuClass}>
               <SelectItem value="fit">{t("form.pdfScale.options.fit")}</SelectItem>
               <SelectItem value="fill">{t("form.pdfScale.options.fill")}</SelectItem>
             </SelectContent>
@@ -1207,10 +1235,18 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           </div>
         </div>
       )}
-
       {renderError}
 
       {renderDropZone}
+
+      <PdfWorkspace files={files} onAddFiles={onAddFiles} onRemoveFile={removeFile} disabled={isLoading} savedSelection={savedPdfSelection} clearRequest={pdfClearRequest} onClearSelection={onClearPdfSelection} onSaveSelection={onSavePdfSelection} visible={outputFormat === "pdf" && files.length > 0} settings={workspaceSettings} onChangeSettings={(next) => {
+        setPdfPreset(next.pdf_preset);
+        setPdfScale(next.pdf_scale);
+        setPdfMarginMm(next.pdf_margin_mm);
+        setPdfPaginate(next.pdf_paginate);
+        setPdfQuality(toPdfQualityOption(next.pdf_quality));
+      }} />
+      {outputFormat === "pdf" && pdfError && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300" data-testid="pdf-export-error">{pdfError}</p>}
 
       {renderFilesList}
 
@@ -1220,7 +1256,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
         <Button
           type="submit"
           variant="default"
-          disabled={isLoading || !outputFormat}
+          disabled={isLoading || !outputFormat || (outputFormat === "pdf" && emptyPdfSelection)}
           data-testid="convert-btn"
         >
           {isLoading ? (
@@ -1229,13 +1265,13 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
               {t("form.buttons.processing")}
             </div>
           ) : (
-            t("form.buttons.convert")
+            outputFormat === "pdf" && savedPdfSelection ? t("pdfWorkspace.createPdf") : t("form.buttons.convert")
           )}
         </Button>
         <Button
           type="button"
           variant="outline"
-          onClick={clearFileSelection}
+          onClick={() => { onClearPdfSelection(); clearFileSelection(); }}
           disabled={isLoading}
           className={cn(
             "flex items-center gap-2 outline outline-1",

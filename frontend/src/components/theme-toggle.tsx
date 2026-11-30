@@ -19,6 +19,7 @@ export function ThemeToggle() {
 
   return (
     <Button
+      type="button"
       variant="default"
       size="icon"
       className="rounded-full bg-zinc-800 text-zinc-100 hover:bg-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 border border-zinc-700/40 shadow-sm"

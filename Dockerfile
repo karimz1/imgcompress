@@ -46,6 +46,7 @@ RUN mkdir -p /app/swagger-ui && \
 # currently affected by CVE-2026-6100 (CVSS 9.1) without an upstream patch.
 # Ref: https://scout.docker.com/vulnerabilities/id/CVE-2026-6100
 FROM dhi.io/debian-base:trixie-debian13-dev@sha256:de916b98b4cf1dfb1a82a9aaa466106257d17c7a9cd4fe83a007778d11917c3f AS backend-build-stage
+ARG IMGCOMPRESS_OCR_LANGUAGES="eng deu"
 
 # Use 'uv' for high-performance Python package management instead of standard pip.
 # Ref: https://github.com/astral-sh/uv
@@ -107,8 +108,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         echo "apt-get update transient failure (attempt $i/5), retrying in 15s..."; \
         sleep 15; \
     done && \
+    set --; for lang in $IMGCOMPRESS_OCR_LANGUAGES; do set -- "$@" "tesseract-ocr-$(printf '%s' "$lang" | tr '_' '-')"; done; \
     apt-get install -y --no-install-recommends --allow-downgrades gcc-14-base libgcc-s1 \
-        ghostscript libcairo2 \
+        ghostscript libcairo2 tesseract-ocr "$@" \
         libjpeg62-turbo libpng16-16 libtiff6 libwebp7 libopenjp2-7 \
         libimagequant0 libheif1 liblcms2-2 \
         libfreetype6 libharfbuzz0b libfribidi0 \
@@ -122,7 +124,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     # See extract_deps.sh for details.
     CAIRO_LIBRARY=$(dpkg -L libcairo2 | sed -n '/\/libcairo\.so\.2$/p') && \
     test -n "$CAIRO_LIBRARY" && \
-    EXTRACT_DEPS_TARGET=/dpkg-export sh /tmp/extract_deps.sh "/usr/bin/gs $CAIRO_LIBRARY" && \
+    EXTRACT_DEPS_TARGET=/dpkg-export sh /tmp/extract_deps.sh "/usr/bin/gs /usr/bin/tesseract $CAIRO_LIBRARY" "$@" && \
     cp --parents -a "$(realpath "$CAIRO_LIBRARY")" "$CAIRO_LIBRARY" /dpkg-export/ && \
     \
     # Generate ld.so.cache so the dynamic linker can find all .so files at runtime.
@@ -264,6 +266,8 @@ RUN --mount=type=cache,target=/home/nonroot/.cache/upscale-weights,uid=65532,gid
 # Stage 3: FINAL RUNTIME
 # ------------------------------------------------------------------------------------------
 FROM dhi.io/debian-base:trixie-debian13@sha256:b213d50bce192b4987e3745194e47a0ecced2a26fb995d6d8aef6359ca2f8ef5 AS final-stage
+ARG IMGCOMPRESS_OCR_LANGUAGES="eng deu"
+ENV IMGCOMPRESS_OCR_LANGUAGES="${IMGCOMPRESS_OCR_LANGUAGES}"
 
 LABEL org.opencontainers.image.authors="Karim Zouine <mails.karimzouine@gmail.com>" \
       org.opencontainers.image.vendor="Karim Zouine" \
@@ -305,6 +309,9 @@ EXPOSE 5000
 
 # Check the Cairo shared-library closure in the shell-free runtime image.
 RUN ["/container/venv/bin/python", "-c", "import cairosvg; assert cairosvg.svg2png(bytestring=b'<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"1\" height=\"1\"/></svg>').startswith(b'\\x89PNG')"]
+
+# Verify OCR's executable, language data, and shared libraries in the final image.
+RUN ["/container/venv/bin/python", "-c", "from backend.image_converter.infrastructure.pdf_ocr import PdfOcr; from PIL import Image, ImageDraw; import os, pypdfium2 as p; s=PdfOcr().status(); assert s['available'] and set(os.environ['IMGCOMPRESS_OCR_LANGUAGES'].split()) == set(s['languages']), s; im=Image.new('RGB',(600,180),'white'); ImageDraw.Draw(im).text((30,40),'HELLO OCR',fill='black',font_size=64); d=p.PdfDocument(PdfOcr().recognize(im,'eng' if 'eng' in s['languages'] else s['languages'][0])); page=d[0]; text=page.get_textpage(); assert len(d) == 1; assert 'eng' not in s['languages'] or 'HELLO' in text.get_text_range(); d.close()"]
 
 # Constraint: The runtime hardened image lacks a shell (/bin/sh). 
 # We execute the healthcheck via python directly.

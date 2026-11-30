@@ -185,6 +185,14 @@ def _get(path):
 
 # (method, path) -> (call, expected status)
 HAPPY = {
+    ("post", "/pdf/preview/cancel"): (lambda c: c.post("/api/v1/pdf/preview/cancel", headers={
+        **KEYED, "X-PDF-Preview-Token": "a" * 32,
+    }), 204),
+    ("post", "/pdf/preview"): (lambda c: _post(c, "/api/v1/pdf/preview", {"file": _image()}), 200),
+    ("post", "/pdf/merge"): (lambda c: _post(c, "/api/v1/pdf/merge", {
+        "files": _image(), "pages": '[{"source":0,"page":0}]',
+    }), 200),
+    ("get", "/pdf/ocr"): (lambda c: c.get("/api/v1/pdf/ocr", headers=KEYED), 200),
     ("get", "/health"): (_get("/health"), 200),
     ("get", "/health/internet"): (_get("/health/internet"), 200),
     ("get", LEGACY_HEALTH): (_get(LEGACY_HEALTH), 200),
@@ -237,6 +245,9 @@ def _job_call(method, suffix, **kwargs):
 
 # (method, path) -> list of (call, expected status, text in the message)
 VALIDATION = {
+    ("post", "/pdf/preview/cancel"): [(lambda c: _post(c, "/api/v1/pdf/preview/cancel", {}), 400, "token")],
+    ("post", "/pdf/preview"): [(lambda c: _post(c, "/api/v1/pdf/preview", {"side": "bad"}), 400, "size")],
+    ("post", "/pdf/merge"): [(lambda c: _post(c, "/api/v1/pdf/merge", {"pages": "bad"}), 400, "selection")],
     ("post", "/convert"): [
         (lambda c: _post(c, "/api/v1/convert", {"format": "webp"}), 400, "files[]"),
         (lambda c: _post(c, "/api/v1/convert", {"files[]": _image(), "quality": "500"}), 400, "quality"),
@@ -384,7 +395,7 @@ def test_StorageManagementOff_Expect_StorageRoutes403(configure, monkeypatch):
 
 def test_EveryDocumentedOperation_Expect_TestsForItHere():
     documented = set(OPERATIONS)
-    assert len(documented) == 27
+    assert len(documented) == 31
     happy = set(HAPPY) | set(HAPPY_ELSEWHERE)
     assert documented - happy == set(), "operations without a happy-path test"
     assert happy - documented == set(), "tests for operations that are not documented"

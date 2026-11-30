@@ -1,4 +1,5 @@
 import os.path
+import re
 import shutil
 import tempfile
 from contextlib import contextmanager
@@ -62,6 +63,38 @@ class TemporaryFolderService:
             except FileNotFoundError:
                 # A forced cleanup won the race for the empty folder; take a new one.
                 shutil.rmtree(path, ignore_errors=True)
+
+    def _preview_folder(self, token: str) -> Path:
+        if not re.fullmatch(r"[a-f0-9]{32}", token):
+            raise ValueError("Invalid PDF preview token.")
+        return self.base_dir / f"job_pdf_preview_{token}"
+
+    @contextmanager
+    def track_pdf_preview(self, token: str):
+        folder = self._preview_folder(token)
+        try:
+            folder.mkdir(mode=0o700)
+        except FileExistsError:
+            raise ValueError("PDF preview token is already in use.") from None
+        lock = None
+        try:
+            try:
+                lock = job_folder_lock.hold_shared(str(folder))
+            except FileNotFoundError:
+                yield lambda: True
+                return
+            yield (folder / "canceled").exists
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+            job_folder_lock.release(lock)
+
+    def cancel_pdf_preview(self, token: str) -> None:
+        folder = self._preview_folder(token)
+        try:
+            (folder / "canceled").touch(mode=0o600)
+        except FileNotFoundError:
+            # The request may already have finished or never reached the worker.
+            pass
 
     @contextmanager
     def use_folder(self, path: str):

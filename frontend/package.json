@@ -1,11 +1,11 @@
 {
   "name": "frontend",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "license": "GPL-3.0-or-later",
   "private": true,
   "packageManager": "pnpm@11.28.13",
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "node scripts/write-build-info.mjs && next dev --turbopack",
     "clean": "rm -rf node_modules && rm -rf .next",
     "build": "next build",
     "start": "next start",

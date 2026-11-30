@@ -16,6 +16,9 @@ def _normalize_for_pdf(img: Image.Image) -> Image.Image:
     except Exception:
         pass
 
+    if img.mode == "PA" or (img.mode == "P" and "transparency" in img.info):
+        img = img.convert("RGBA")
+
     if img.mode in ("RGBA", "LA"):
         background = Image.new("RGB", img.size, (255, 255, 255))
         alpha = img.getchannel("A")
@@ -38,6 +41,9 @@ class PdfConverter(BaseImageConverter):
         pdf_margin_mm: float | None = None,
         pdf_paginate: bool = False,
         pdf_quality: PdfQuality = PdfQuality.HIGH,
+        *,
+        lossless: bool = False,
+        check_canceled=None,
     ):
         super().__init__(logger)
         self.pdf_preset = pdf_preset
@@ -45,16 +51,22 @@ class PdfConverter(BaseImageConverter):
         self.pdf_margin_mm = pdf_margin_mm
         self.pdf_paginate = pdf_paginate
         self.quality = pdf_quality.preset
+        self.lossless = lossless
+        self.check_canceled = check_canceled
 
     def encode_to_bytes(self, image_data: bytes) -> bytes:
         with Image.open(BytesIO(image_data)) as img:
-            img = _normalize_for_pdf(img)
-            if self.pdf_preset and self.pdf_preset.size:
-                return self._encode_with_preset(img)
-            return self._encode_original(img)
+            return self.encode_image(img)
 
-    def _encode_original(self, img: Image.Image) -> bytes:
-        page_w, page_h = img.size
+    def encode_image(self, img: Image.Image, original_size=None) -> bytes:
+        """Encode a decoded raster, optionally retaining an original PDF's point size."""
+        img = _normalize_for_pdf(img)
+        if self.pdf_preset and self.pdf_preset.size:
+            return self._encode_with_preset(img)
+        return self._encode_original(img, original_size)
+
+    def _encode_original(self, img: Image.Image, original_size=None) -> bytes:
+        page_w, page_h = original_size or img.size
         img = self._limit_original_dimensions(img)
         pdf = FPDF(unit="pt", format=(page_w, page_h))
         pdf.add_page()
@@ -118,6 +130,8 @@ class PdfConverter(BaseImageConverter):
         pdf = FPDF(unit="pt", format=(page_w, page_h))
 
         for page_index in range(page_count):
+            if self.check_canceled:
+                self.check_canceled()
             top_px = page_index * slice_height_px
             bottom_px = min((page_index + 1) * slice_height_px, img.height)
             top_i = int(round(top_px))
@@ -151,6 +165,10 @@ class PdfConverter(BaseImageConverter):
         h: float,
         return_bytes: bool = True,
     ) -> bytes:
+        if self.lossless:
+            pdf.image(img, x=x, y=y, w=w, h=h)
+            return self._output_pdf(pdf) if return_bytes else b""
+
         tmp_path = None
         try:
             with NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:

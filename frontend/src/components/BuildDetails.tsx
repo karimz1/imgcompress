@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy, ExternalLink, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,23 @@ import { copyText } from "@/lib/copyText";
 export function BuildDetails({ info, version }: { info: BuildInfo | null; version: string }) {
   const { t, i18n } = useTranslation();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+
+  const [open, setOpen] = useState(false);
+  const [connection, setConnection] = useState<{ publicApi: boolean; origin: string } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const request = new AbortController();
+    fetch("/api/v1/info", { signal: request.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((details) => {
+        if (!request.signal.aborted && typeof details?.public_api_enabled === "boolean") {
+          setConnection({ publicApi: details.public_api_enabled, origin: window.location.origin });
+        }
+      })
+      .catch(() => {});
+    return () => request.abort();
+  }, [open]);
 
   if (!info) return <span>{t("footer.version", { version })}</span>;
 
@@ -26,7 +43,10 @@ export function BuildDetails({ info, version }: { info: BuildInfo | null; versio
   };
 
   return (
-    <Dialog onOpenChange={() => setCopyState("idle")}>
+    <Dialog open={open} onOpenChange={(next) => {
+      setOpen(next);
+      setCopyState("idle");
+    }}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -41,7 +61,7 @@ export function BuildDetails({ info, version }: { info: BuildInfo | null; versio
           <Info className="h-3 w-3" aria-hidden="true" />
         </button>
       </DialogTrigger>
-      <DialogContent data-testid="build-details-dialog" className="w-[calc(100%_-_2rem)] max-w-md rounded-xl text-left">
+      <DialogContent data-testid="build-details-dialog" className="w-[calc(100%_-_2rem)] max-h-[90dvh] max-w-md overflow-y-auto rounded-xl text-left">
         <DialogHeader>
           <DialogTitle>{t("footer.build.title")}</DialogTitle>
           <DialogDescription>{t("footer.build.description")}</DialogDescription>
@@ -78,6 +98,15 @@ export function BuildDetails({ info, version }: { info: BuildInfo | null; versio
             <dd className="mt-1 break-all rounded-lg bg-muted/50 p-3 font-mono text-xs select-all">{info.buildId}</dd>
           </div>
         </dl>
+        {connection && (
+          <div className="space-y-1 border-t pt-3 text-sm" data-testid="build-api-status">
+            <p className="font-medium">{t(connection.publicApi ? "footer.apiEnabled" : "footer.apiDisabled")}</p>
+            <p className="break-all text-xs text-muted-foreground">
+              {t("footer.instanceOrigin")} <span className="font-mono">{connection.origin}</span>
+            </p>
+            {connection.publicApi && <a href="/api/v1/docs" className="inline-block text-xs underline underline-offset-4">{t("footer.localApiDocs")}</a>}
+          </div>
+        )}
         <Button variant="outline" onClick={copyDetails} className="mt-1 gap-2">
           {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {t(copyState === "copied" ? "footer.build.copied" : "footer.build.copy")}
