@@ -40,10 +40,13 @@ import {
 import { isLargeUpscaleTarget, planUpscale, type PixelSize, type UpscalePlan } from "@/lib/upscalePlan";
 import { useMaxOutputMegapixels } from "@/lib/upscaleLimit";
 import { useImagePixelSizes } from "@/hooks/useImagePixelSizes";
+import { fileKeyOf, relativeDirOf } from "@/lib/folderPath";
 import { cn } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
 import { formatUploadLimit, useMaxUploadSizeMb } from "@/lib/uploadLimit";
 import type { PdfWorkspaceSettings, SavedPdfSelection } from "@/lib/pdfWorkspace";
+import { SkippedFilesDetails } from "@/components/SkippedFilesDetails";
+import type { ErrorMessage } from "@/models/ErrorMessage";
 
 interface FileConversionFormProps {
   savedPdfSelection: SavedPdfSelection | null;
@@ -54,7 +57,7 @@ interface FileConversionFormProps {
   onExportSavedPdf: (settings: PdfWorkspaceSettings) => void;
   onAddFiles: (files: File[]) => void;
   isLoading: boolean;
-  error: { message: string; details?: string } | null;
+  error: ErrorMessage | null;
   quality: string;
   setQuality: (val: string) => void;
   width: string;
@@ -103,6 +106,9 @@ interface FileConversionFormProps {
 
   webpLossless: boolean;
   setWebpLossless: (val: boolean) => void;
+
+  keepFolders: boolean;
+  setKeepFolders: (val: boolean) => void;
 
   getRootProps: ReturnType<typeof useDropzone>["getRootProps"];
   getInputProps: ReturnType<typeof useDropzone>["getInputProps"];
@@ -170,6 +176,8 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
   rembgModelName,
   webpLossless,
   setWebpLossless,
+  keepFolders,
+  setKeepFolders,
   getRootProps,
   getInputProps,
   isDragActive,
@@ -208,7 +216,10 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
     targetSize: t("form.targetSize.tooltip"),
     rembg: t("form.rembg.tooltip"),
     webpLossless: t("form.webpLossless.tooltip"),
+    keepFolders: t("form.keepFolders.tooltip"),
   };
+  // The switch only matters, and only shows, once a file of a dropped folder is queued.
+  const hasFolderFiles = files.some((file) => relativeDirOf(file) !== "");
   const subtleText = isDarkTheme ? "text-gray-400" : "text-slate-600";
   const surfaceInputClass = isDarkTheme
     ? "bg-gray-800 text-gray-100 placeholder-gray-400 border border-gray-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
@@ -244,9 +255,9 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
   const maxOutputMegapixels = useMaxOutputMegapixels();
   /** What the server will make of this file; null when the browser cannot tell. */
   const upscalePlanFor = (file: File): UpscalePlan | null => {
-    const measured = pixelSizes[file.name];
+    const measured = pixelSizes[fileKeyOf(file)];
     if (!measured) return null;
-    const crop = crops[file.name];
+    const crop = crops[fileKeyOf(file)];
     // A saved crop is cut in the browser first, so the server upscales the cut-out.
     const source = crop ? clampCrop(crop, measured.width, measured.height) : measured;
     return planUpscale(source.width, source.height, upscale.target, maxOutputMegapixels * 1_000_000);
@@ -266,6 +277,9 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
               <strong>{t("form.error.detailsLabel")}</strong> {error.details}
             </p>
           )}
+          {error.skippedFiles && error.skippedFiles.length > 0 && (
+            <SkippedFilesDetails files={error.skippedFiles} />
+          )}
         </div>
       ),
     [error, t]
@@ -280,12 +294,14 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
             const cropUnsupported = !pdfMergeActive && isCropUnsupportedFile(file, cropUnsupportedExtensions);
             const cropable =
               !pdfMergeActive && !cropUnsupported && isCropableFile(file, supportedExtensions);
-            const savedCrop = !pdfMergeActive ? crops[file.name] : undefined;
+            const fileKey = fileKeyOf(file);
+            const folder = keepFolders ? relativeDirOf(file) : "";
+            const savedCrop = !pdfMergeActive ? crops[fileKey] : undefined;
             const savedFit = outputFormat !== "pdf" ? savedCrop?.fit : undefined;
             const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "";
             return (
               <div
-                key={`${file.name}-${index}`}
+                key={fileKey}
                 className={cn(
                   "flex flex-col items-stretch gap-2 rounded-md p-2 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
                   filePillClass
@@ -294,6 +310,15 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
               >
                 <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
                   <div className="flex min-w-0 max-w-full items-center gap-1">
+                    {folder && (
+                      <span
+                        className="-mr-1 min-w-0 shrink text-xs opacity-60 truncate"
+                        title={folder}
+                        data-testid="dropzone-added-file-folder"
+                      >
+                        {folder}/
+                      </span>
+                    )}
                     <span
                       className="min-w-0 text-sm truncate"
                       data-testid="dropzone-added-file"
@@ -324,7 +349,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
                             type="button"
                             aria-label={t("form.filesList.removeSavedCropAria")}
                             disabled={isLoading}
-                            onClick={() => setConfirmCropRemoveFor(file.name)}
+                            onClick={() => setConfirmCropRemoveFor(fileKey)}
                             className="rounded-full p-0.5 hover:bg-green-500/25 focus:outline-none focus:ring-1 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
                             data-testid="dropzone-crop-badge-clear-btn"
                           >
@@ -348,7 +373,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
                           size="sm"
                           type="button"
                           disabled={isLoading}
-                          onClick={() => setOpenCropFor(file.name)}
+                          onClick={() => setOpenCropFor(fileKey)}
                           className={cn(
                             "h-7 gap-1.5 px-2",
                             savedCrop
@@ -405,7 +430,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
                     size="sm"
                     type="button"
                     disabled={isLoading}
-                    onClick={() => removeFile(file)}
+                    onClick={() => removeFile(fileKey)}
                     data-testid="dropzone-remove-file-btn"
                   >
                     {t("form.filesList.removeButton")}
@@ -434,6 +459,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
       upscale.target,
       pixelSizes,
       maxOutputMegapixels,
+      keepFolders,
     ]
   );
 
@@ -1190,8 +1216,40 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
         )}
       </div>
 
+      {hasFolderFiles && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Label
+              htmlFor="keepFoldersToggle"
+              className="text-sm flex items-center gap-1"
+            >
+              {t("form.keepFolders.label")}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span data-testid="keep-folders-info">
+                    <Info className={cn("h-4 w-4 cursor-pointer", subtleText)} />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  className={cn("max-w-80 p-2 rounded shadow-lg whitespace-pre-line border", tooltipSurface)}
+                  data-testid="keep-folders-tooltip"
+                >
+                  <p className="text-sm">{tooltipContent.keepFolders}</p>
+                </TooltipContent>
+              </Tooltip>
+            </Label>
+            <Switch
+              data-testid="keep-folders-switch"
+              id="keepFoldersToggle"
+              checked={keepFolders}
+              onCheckedChange={setKeepFolders}
+              disabled={isLoading}
+            />
+          </div>
+        </div>
+      )}
       </div>
-
       {renderError}
 
       {renderDropZone}
