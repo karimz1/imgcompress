@@ -70,15 +70,17 @@ const PageFooter = ({ checkForUpdates, ...props }: PageFooterProps) => {
         {installedVersion && (
           <div className="text-xs text-foreground/60 dark:text-muted-foreground/80 space-x-2">
             <BuildDetails info={buildInfo} version={installedVersion} />
-            <span aria-hidden="true">•</span>
-            <a
-              href={APP_CONFIG.DOCS_RELEASE_NOTES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-            >
-              {t("footer.releaseNotes")}
-            </a>
+            {buildInfo && <>
+              <span aria-hidden="true">•</span>
+              <a
+                href={APP_CONFIG.DOCS_RELEASE_NOTES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+              >
+                {t("footer.releaseNotes")}
+              </a>
+            </>}
           </div>
         )}
       </div>

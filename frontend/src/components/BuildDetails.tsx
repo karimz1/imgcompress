@@ -13,7 +13,12 @@ export function BuildDetails({ info, version }: { info: BuildInfo | null; versio
   const { t, i18n } = useTranslation();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
-  if (!info) return <span>{t("footer.version", { version })}</span>;
+  if (!info) return (
+    <a href={APP_CONFIG.DOCS_RELEASE_NOTES_URL} target="_blank" rel="noopener noreferrer"
+      title={t("footer.releaseNotes")} className="underline underline-offset-4 transition-colors hover:text-foreground">
+      {t("footer.version", { version })}
+    </a>
+  );
 
   const date = new Date(info.builtAt);
   const buildTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "long" }).format(date);
