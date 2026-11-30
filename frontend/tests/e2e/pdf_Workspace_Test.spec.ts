@@ -613,10 +613,15 @@ test("Ctrl+wheel zooms sharp source detail and dragging pans with a hand cursor"
   await openFiles(page, [await pdfFile("sharp-zoom.pdf", [[595, 842], [595, 842]])]);
   let releaseDetail!: () => void;
   const holdDetail = new Promise<void>((resolve) => { releaseDetail = resolve; });
+  let heldFirstPage = false;
   await page.route("**/api/v1/pdf/preview", async (route) => {
-    await holdDetail;
+    const body = route.request().postDataBuffer()?.toString("latin1") ?? "";
+    if (!heldFirstPage && body.includes('name="page"\r\n\r\n0\r\n')) {
+      heldFirstPage = true;
+      await holdDetail;
+    }
     await route.fallback();
-  }, { times: 1 });
+  });
   await page.getByTestId("pdf-workspace-page").first().getByRole("button", { name: /^Preview/ }).click();
   const viewer = page.getByTestId("pdf-document-preview");
   const detail = viewer.getByTestId("pdf-preview-sheet").first();
