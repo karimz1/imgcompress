@@ -150,3 +150,23 @@ def test_When_DebugModeEnabled_Expect_LogsBypassStorage(mock_logger):
     logger.log("Mock: Error - occurred!", "error")
 
     assert len(logger.logs) == 0
+
+
+def test_When_TwoInputsShareAName_Expect_BothOutputsKept(tmp_path):
+    from PIL import Image
+
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    source.mkdir()
+    Image.new("RGB", (30, 20), (255, 0, 0)).save(source / "photo.jpg")
+    Image.new("RGB", (30, 20), (0, 0, 255)).save(source / "photo.png")
+
+    processor = ImageConversionProcessor(source=str(source),
+        destination=str(destination),
+        image_format=ImageFormat.WEBP,
+        quality=80)
+    processor.run()
+
+    assert sorted(p.name for p in destination.iterdir()) == ["photo.webp", "photo_1.webp"]
+    colors = {Image.open(p).convert("RGB").getpixel((5, 5)) for p in destination.iterdir()}
+    assert len(colors) == 2
