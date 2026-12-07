@@ -80,6 +80,8 @@ class BaseImageConverter(IImageConverter):
             except Exception:
                 pass
 
+            img = _scale_16bit_to_8bit(img)
+
             if img.mode not in ("RGB", "RGBA"):
                 img = img.convert("RGBA")
 
@@ -112,8 +114,7 @@ class BaseImageConverter(IImageConverter):
             except Exception:
                 pass
 
-            if img.mode.startswith("I;16") or (img.mode == "I" and img.getextrema()[1] > 255):
-                img = img.convert("I").point(lambda value: value / 256).convert("L")
+            img = _scale_16bit_to_8bit(img)
 
             has_alpha = img.mode in ("RGBA", "LA", "PA") or (
                 img.mode == "P" and "transparency" in img.info
@@ -132,6 +133,16 @@ class BaseImageConverter(IImageConverter):
             else:
                 img.save(buffer, format="WEBP", quality=quality, icc_profile=icc_profile)
             return buffer.getvalue()
+
+
+def _scale_16bit_to_8bit(img: Image.Image) -> Image.Image:
+    """
+    Pillow clips 16-bit grayscale to 0-255 when converting to RGB, which turns
+    almost the whole image white. Scale it down to 8-bit grayscale first.
+    """
+    if img.mode.startswith("I;16") or (img.mode == "I" and img.getextrema()[1] > 255):
+        return img.convert("I").point(lambda value: value / 256).convert("L")
+    return img
 
 
 def _is_rgb_icc_profile(icc_profile) -> bool:

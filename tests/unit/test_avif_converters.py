@@ -100,3 +100,12 @@ def test_When_JpegHasExifRotation_Expect_AvifConverterOutputsUprightImage(mock_l
     output = AvifConverter(quality=80, logger=mock_logger).encode_to_bytes(buf.getvalue())
     with Image.open(BytesIO(output)) as out_img:
         assert out_img.size == (200, 400)
+
+
+def test_When_Source16BitGrayscale_Expect_AvifScaledTo8BitNotClipped(mock_logger):
+    buf = BytesIO()
+    with Image.new("I;16", (64, 64), 32768) as image:
+        image.save(buf, format="PNG")
+    output = AvifConverter(quality=90, logger=mock_logger).encode_to_bytes(buf.getvalue())
+    with Image.open(BytesIO(output)) as out_img:
+        assert abs(out_img.convert("L").getpixel((32, 32)) - 128) <= 2

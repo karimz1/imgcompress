@@ -72,6 +72,20 @@ def test_When_PaletteImageHasTransparency_Expect_JpegFlattensOntoWhite():
             assert list(result.get_flattened_data()) == [(255, 255, 255), (0, 128, 0)]
 
 
+@pytest.mark.parametrize("normalize", [_normalize_for_jpeg, _normalize_for_pdf])
+def test_When_Source16BitGrayscale_Expect_ScaledTo8BitNotClipped(normalize):
+    ramp = [0, 32768, 65535]
+    buf = BytesIO()
+    with Image.new("I;16", (len(ramp), 1)) as image:
+        image.putdata(ramp)
+        image.save(buf, format="PNG")
+    with Image.open(BytesIO(buf.getvalue())) as source:
+        assert source.mode == "I;16"
+        with normalize(source) as result:
+            assert result.mode == "RGB"
+            assert [pixel[0] for pixel in result.get_flattened_data()] == [0, 128, 255]
+
+
 def test_When_PaletteImageHasTransparency_Expect_PdfFlattensOntoWhite():
     with Image.new("P", (2, 1)) as source:
         source.putpalette([0, 0, 0, 0, 128, 0])

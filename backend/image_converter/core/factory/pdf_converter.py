@@ -4,7 +4,7 @@ import os
 from PIL import Image, ImageOps
 from fpdf import FPDF
 
-from backend.image_converter.core.interfaces.base_converter import BaseImageConverter
+from backend.image_converter.core.interfaces.base_converter import BaseImageConverter, _scale_16bit_to_8bit
 from backend.image_converter.infrastructure.logger import Logger
 from backend.image_converter.domain.pdf_presets import PdfPreset
 from backend.image_converter.domain.pdf_quality import PdfQuality
@@ -15,6 +15,8 @@ def _normalize_for_pdf(img: Image.Image) -> Image.Image:
         img = ImageOps.exif_transpose(img)
     except Exception:
         pass
+
+    img = _scale_16bit_to_8bit(img)
 
     if img.mode == "PA" or (img.mode == "P" and "transparency" in img.info):
         img = img.convert("RGBA")
