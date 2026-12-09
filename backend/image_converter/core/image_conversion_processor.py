@@ -24,6 +24,7 @@ from backend.image_converter.application.dtos import (
 )
 from backend.image_converter.core.internals.utilities import Result, T
 from backend.image_converter.application.payload_expander_factory import create_payload_expander
+from backend.image_converter.application.compress_images_usecase import CompressImagesUseCase
 from PIL import Image
 from io import BytesIO
 
@@ -59,6 +60,8 @@ class ImageConversionProcessor:
         self.upscale = upscale
         self.upscale_model = upscale_model
         self._upscaler = None
+        # photo.png and photo.jpg both become photo.webp; later ones get a _1, _2, ... suffix
+        self.reserved_names: set[str] = set()
         self.fit = fit
         self.pdf_preset = pdf_preset
         self.pdf_scale = pdf_scale
@@ -166,6 +169,7 @@ class ImageConversionProcessor:
         results: List[PageProcessingResult] = []
         for payload in page_payloads:
             dest_name = self._build_dest_name(base_name, extension, payload.page_index)
+            dest_name = CompressImagesUseCase._reserve_dest_name(dest_name, self.reserved_names)
             dest_path = os.path.join(self.destination, dest_name)
             results.append(
                 self._convert_page(
