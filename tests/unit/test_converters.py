@@ -6,7 +6,7 @@ from PIL import Image
 from backend.image_converter.application.dtos import ConversionDetails
 from backend.image_converter.core.factory.converter_factory import ImageConverterFactory
 from backend.image_converter.core.factory.jpeg_converter import JpegConverter, _normalize_for_jpeg
-from backend.image_converter.core.factory.pdf_converter import _normalize_for_pdf
+from backend.image_converter.core.factory.pdf_converter import PdfConverter, _normalize_for_pdf
 from backend.image_converter.core.factory.png_converter import PngConverter
 from backend.image_converter.core.factory.rembg_png_converter import RembgPngConverter
 from backend.image_converter.core.enums.image_format import ImageFormat
@@ -209,3 +209,70 @@ def test_When_RembgConverts_Expect_PngWithAlpha(sample_rgba_png, tmp_path, mock_
 
     with Image.open(dest_path) as out_img:
         assert out_img.mode == "RGBA"
+
+
+def _three_step_source(mode: str, values, container: str) -> bytes:
+    """A 300x100 image with three vertical bands (left, middle, right) holding ``values``."""
+    image = Image.new(mode, (3, 1))
+    if mode == "RGB":
+        values = [(value, value, value) for value in values]
+    image.putdata(values)
+    buf = BytesIO()
+    image.resize((300, 100), Image.NEAREST).save(buf, format=container)
+    return buf.getvalue()
+
+
+def _encode_for_output(output: str, source: bytes, logger) -> bytes:
+    from backend.image_converter.core.factory.avif_converter import AvifConverter
+    from backend.image_converter.core.factory.webp_converter import WebpConverter
+
+    if output == "jpeg":
+        return JpegConverter(quality=95, logger=logger).encode_to_bytes(source)
+    if output == "avif":
+        return AvifConverter(quality=95, logger=logger).encode_to_bytes(source)
+    if output == "webp":
+        return WebpConverter(quality=95, logger=logger, lossless=True).encode_to_bytes(source)
+    return PdfConverter(logger=logger).encode_to_bytes(source)
+
+
+def _band_values(output: str, data: bytes):
+    if output == "pdf":
+        import pypdfium2
+
+        image = pypdfium2.PdfDocument(data)[0].render(scale=1).to_pil()
+    else:
+        image = Image.open(BytesIO(data))
+    gray = image.convert("L")
+    middle = gray.height // 2
+    return [gray.getpixel((gray.width * (2 * i + 1) // 6, middle)) for i in range(3)]
+
+
+@pytest.mark.parametrize("output", ["jpeg", "avif", "pdf", "webp"])
+@pytest.mark.parametrize(
+    "mode, container",
+    [("I;16", "PNG"), ("I;16", "TIFF"), ("I;16B", "TIFF"), ("I", "TIFF")],
+)
+def test_When_SourceIs16BitGrayscaleVariant_Expect_AllOutputsScaledTo8Bit(mode, container, output):
+    source = _three_step_source(mode, [0, 32768, 65535], container)
+    with Image.open(BytesIO(source)) as src:
+        assert src.mode == mode
+
+    data = _encode_for_output(output, source, Logger())
+
+    bands = _band_values(output, data)
+    assert bands[0] <= 3
+    assert abs(bands[1] - 128) <= 3
+    assert bands[2] >= 252
+
+
+@pytest.mark.parametrize("output", ["jpeg", "avif", "pdf", "webp"])
+@pytest.mark.parametrize("mode", ["L", "RGB"])
+def test_When_SourceIs8BitGrayscale_Expect_AllOutputsUnchanged(mode, output):
+    source = _three_step_source(mode, [0, 128, 255], "PNG")
+
+    data = _encode_for_output(output, source, Logger())
+
+    bands = _band_values(output, data)
+    assert bands[0] <= 3
+    assert abs(bands[1] - 128) <= 3
+    assert bands[2] >= 252
