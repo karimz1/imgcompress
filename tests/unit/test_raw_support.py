@@ -1,4 +1,6 @@
+import os
 import sys
+import zipfile
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +31,7 @@ from backend.image_converter.infrastructure.raw_renderer import (
     RawRenderer,
     is_raw_file,
 )
+from backend.image_converter.presentation.web import routes
 from backend.image_converter.presentation.web.services.configuration_service import (
     ConfigurationService,
 )
@@ -244,3 +247,86 @@ def test_preview_api_rejects_a_corrupt_raw_with_a_generic_message():
     assert 400 <= response.status_code < 500
     assert b"LibRaw" not in response.data
     assert b"Unsupported file format" not in response.data
+
+
+def _job_folders() -> set[str]:
+    return {
+        entry
+        for entry in os.listdir(routes.TEMP_DIR)
+        if entry.startswith(("converted_", "source_"))
+    }
+
+
+def _post_convert(files, **fields):
+    from backend.image_converter.presentation.web.server import app
+
+    data = {"files[]": [(BytesIO(raw), name) for name, raw in files], **fields}
+    return app.test_client().post(
+        "/api/v1/convert", data=data, content_type="multipart/form-data"
+    )
+
+
+def test_api_convert_returns_one_raw_file_in_the_requested_format_and_size():
+    before = _job_folders()
+    response = _post_convert(
+        [("canon-eos-r6.CR3", _sample("canon-eos-r6.cr3"))], format="webp", width="600"
+    )
+    assert response.status_code == 200
+    assert response.mimetype == "image/webp"
+    assert "canon-eos-r6.webp" in response.headers["Content-Disposition"]
+    assert response.headers["X-Converted-Count"] == "1"
+    assert response.headers["X-Failed-Count"] == "0"
+    with Image.open(BytesIO(response.data)) as image:
+        assert image.format == "WEBP"
+        assert image.size == (600, 399)
+    response.close()
+    assert _job_folders() == before
+
+
+def test_api_convert_returns_several_raw_files_as_one_zip_at_full_size():
+    before = _job_folders()
+    names = ["apple-iphone-xs.dng", "nikon-d70s.nef", "sony-ilce-7s.arw", "fujifilm-finepix-s5000.raf"]
+    response = _post_convert([(name, _sample(name)) for name in names], format="png")
+    assert response.status_code == 200
+    assert response.mimetype == "application/zip"
+    assert response.headers["X-Converted-Count"] == "4"
+    with zipfile.ZipFile(BytesIO(response.data)) as archive:
+        assert sorted(archive.namelist()) == [
+            "apple-iphone-xs.png",
+            "fujifilm-finepix-s5000.png",
+            "nikon-d70s.png",
+            "sony-ilce-7s.png",
+        ]
+        for name in names:
+            with Image.open(BytesIO(archive.read(Path(name).stem + ".png"))) as image:
+                assert image.format == "PNG"
+                assert image.size == RAW_SAMPLES[name]
+    response.close()
+    assert _job_folders() == before
+
+
+def test_api_convert_keeps_the_good_raw_file_when_another_one_is_broken():
+    before = _job_folders()
+    response = _post_convert(
+        [("sony-ilce-7s.arw", _sample("sony-ilce-7s.arw")), ("broken.nef", b"not a raw file")],
+        format="jpeg",
+        output="zip",
+    )
+    assert response.status_code == 200
+    assert response.headers["X-Converted-Count"] == "1"
+    assert response.headers["X-Failed-Count"] == "1"
+    with zipfile.ZipFile(BytesIO(response.data)) as archive:
+        assert archive.namelist() == ["sony-ilce-7s.jpg"]
+    assert b"LibRaw" not in response.data
+    response.close()
+    assert _job_folders() == before
+
+
+def test_api_convert_rejects_only_a_broken_raw_file_with_the_generic_message():
+    before = _job_folders()
+    response = _post_convert([("broken.cr2", b"not a raw file")], format="jpeg")
+    assert response.status_code == 422
+    assert DECODE_FAILURE in response.get_data(as_text=True)
+    assert "LibRaw" not in response.get_data(as_text=True)
+    response.close()
+    assert _job_folders() == before
