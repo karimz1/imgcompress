@@ -50,4 +50,21 @@ test.describe('Camera RAW input', () => {
     const downloads = await downloadFilesAndGetMetadataAsync(page, fileItemLocator);
     AssertDownloadsIsEqualsToSourceImageWidth(downloads, fileNames);
   });
+
+  test('converts an ARW and a RAF to WebP at their full size', async ({ page }) => {
+    await page.goto('/');
+    const fileNames: ImageFileDto[] = [
+      new ImageFileDto('sony-ilce-7s.arw', 2784),
+      new ImageFileDto('fujifilm-finepix-s5000.raf', 2012),
+    ];
+    await setOutputFormatAsync(page, 'WebP');
+    await uploadFilesToDropzoneAsync(page, fileNames);
+    await assertFilesPresentInDropzoneAsync(page, fileNames);
+
+    await clickConversionButtonAsync(page);
+
+    const fileItemLocator = await assertDownloadLinksAsync(page, fileNames);
+    const downloads = await downloadFilesAndGetMetadataAsync(page, fileItemLocator);
+    AssertDownloadsIsEqualsToSourceImageWidth(downloads, fileNames);
+  });
 });
