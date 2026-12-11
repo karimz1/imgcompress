@@ -150,3 +150,94 @@ def test_When_DebugModeEnabled_Expect_LogsBypassStorage(mock_logger):
     logger.log("Mock: Error - occurred!", "error")
 
     assert len(logger.logs) == 0
+
+
+def test_When_TwoInputsShareAName_Expect_BothOutputsKept(tmp_path):
+    from PIL import Image
+
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    source.mkdir()
+    Image.new("RGB", (30, 20), (255, 0, 0)).save(source / "photo.jpg")
+    Image.new("RGB", (30, 20), (0, 0, 255)).save(source / "photo.png")
+
+    processor = ImageConversionProcessor(source=str(source),
+        destination=str(destination),
+        image_format=ImageFormat.WEBP,
+        quality=80)
+    processor.run()
+
+    assert sorted(p.name for p in destination.iterdir()) == ["photo.webp", "photo_1.webp"]
+    colors = {Image.open(p).convert("RGB").getpixel((5, 5)) for p in destination.iterdir()}
+    assert len(colors) == 2
+
+
+def _write_inputs(folder, colors):
+    from PIL import Image
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, color in colors.items():
+        Image.new("RGB", (30, 20), color).save(folder / name)
+
+
+def _run_cli(source, destination, image_format):
+    ImageConversionProcessor(source=str(source),
+        destination=str(destination),
+        image_format=image_format,
+        quality=80).run()
+
+
+def _output_colors(destination):
+    from PIL import Image
+
+    return {Image.open(p).convert("RGB").getpixel((5, 5)) for p in destination.iterdir()}
+
+
+def test_When_TwoInputsDifferOnlyByNameCase_Expect_BothOutputsKept(tmp_path):
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    _write_inputs(source, {"Photo.bmp": (255, 0, 0), "photo.png": (0, 0, 255)})
+
+    _run_cli(source, destination, ImageFormat.WEBP)
+
+    # Compared without case, because macOS and Windows treat Photo.webp and photo.webp as one file.
+    names = [p.name.casefold() for p in destination.iterdir()]
+    assert len(names) == 2
+    assert len(set(names)) == 2
+    assert len(_output_colors(destination)) == 2
+
+
+def test_When_TwoInputsShareANameAndOutputIsPdf_Expect_BothOutputsKept(tmp_path):
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    _write_inputs(source, {"photo.jpg": (255, 0, 0), "photo.png": (0, 0, 255)})
+
+    _run_cli(source, destination, ImageFormat.PDF)
+
+    assert sorted(p.name for p in destination.iterdir()) == ["photo.pdf", "photo_1.pdf"]
+
+
+def test_When_RunIsRepeatedIntoSameOutputDir_Expect_NoExtraFiles(tmp_path):
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    _write_inputs(source, {"photo.jpg": (255, 0, 0), "photo.png": (0, 0, 255)})
+
+    _run_cli(source, destination, ImageFormat.WEBP)
+    first = sorted(p.name for p in destination.iterdir())
+    _run_cli(source, destination, ImageFormat.WEBP)
+
+    assert first == ["photo.webp", "photo_1.webp"]
+    assert sorted(p.name for p in destination.iterdir()) == first
+    assert len(_output_colors(destination)) == 2
+
+
+def test_When_SourceIsSingleFile_Expect_OutputNameUnchanged(tmp_path):
+    source = tmp_path / "in"
+    destination = tmp_path / "out"
+    _write_inputs(source, {"photo.png": (0, 0, 255)})
+    destination.mkdir()
+
+    _run_cli(source / "photo.png", destination, ImageFormat.WEBP)
+    _run_cli(source / "photo.png", destination, ImageFormat.WEBP)
+
+    assert sorted(p.name for p in destination.iterdir()) == ["photo.webp"]
