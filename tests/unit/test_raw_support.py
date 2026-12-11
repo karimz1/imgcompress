@@ -1,4 +1,5 @@
 import os
+import struct
 import sys
 import zipfile
 from io import BytesIO
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 
 from backend.image_converter.application.compress_images_usecase import (
     CompressImagesUseCase,
@@ -247,6 +248,45 @@ def test_preview_api_rejects_a_corrupt_raw_with_a_generic_message():
     assert 400 <= response.status_code < 500
     assert b"LibRaw" not in response.data
     assert b"Unsupported file format" not in response.data
+
+
+def _with_orientation(data: bytes, orientation: int) -> bytes:
+    """Copy of a TIFF based RAW file with its EXIF orientation tag changed."""
+    patched = bytearray(data)
+    endian = ">" if patched[:2] == b"MM" else "<"
+    ifd = struct.unpack(endian + "I", patched[4:8])[0]
+    (entries,) = struct.unpack(endian + "H", patched[ifd : ifd + 2])
+    for index in range(entries):
+        entry = ifd + 2 + 12 * index
+        (tag,) = struct.unpack(endian + "H", patched[entry : entry + 2])
+        if tag == 0x0112:
+            patched[entry + 8 : entry + 10] = struct.pack(endian + "H", orientation)
+            return bytes(patched)
+    raise AssertionError("sample has no orientation tag")
+
+
+def _render(name: str, data: bytes) -> Image.Image:
+    result = RawRenderer(MagicMock()).render(name, data)
+    assert result.is_successful, result.error
+    return Image.open(BytesIO(result.value))
+
+
+@pytest.mark.parametrize("name", ["nikon-d70s.nef", "sony-ilce-7s.arw"])
+@pytest.mark.parametrize(
+    ("orientation", "transform"),
+    [
+        (3, lambda image: image.rotate(180)),
+        (6, lambda image: image.rotate(-90, expand=True)),
+        (8, lambda image: image.rotate(90, expand=True)),
+    ],
+    ids=["upside-down", "portrait-right", "portrait-left"],
+)
+def test_camera_orientation_is_applied_exactly_once(name, orientation, transform):
+    upright = _render(name, _sample(name))
+    rotated = _render(name, _with_orientation(_sample(name), orientation))
+    expected = transform(upright)
+    assert rotated.size == expected.size
+    assert ImageChops.difference(rotated, expected).getbbox() is None
 
 
 def _job_folders() -> set[str]:
