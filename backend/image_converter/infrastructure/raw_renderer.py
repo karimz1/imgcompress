@@ -4,7 +4,9 @@ from pathlib import Path
 
 from PIL import Image
 
+from backend.image_converter.config import settings
 from backend.image_converter.core.internals.utilities import Result
+from backend.image_converter.infrastructure.logger import Logger
 
 # Camera RAW formats LibRaw decodes reliably. X3F (imported X3F-tools code with
 # past CVEs) and the generic ".raw" extension are left out on purpose.
@@ -42,7 +44,7 @@ def is_raw_file(source_name: str) -> bool:
 class RawRenderer:
     """Decode camera RAW uploads into 8-bit sRGB PNG payloads."""
 
-    def __init__(self, logger=None):
+    def __init__(self, logger: Logger | None = None):
         self.logger = logger
 
     def render(self, source_name: str, data: bytes) -> Result[bytes]:
@@ -82,7 +84,6 @@ class RawRenderer:
         # when rawpy is first imported, so cap it like ONNX Runtime unless the
         # operator set it explicitly.
         if "OMP_NUM_THREADS" not in os.environ:
-            from backend.image_converter.config import settings
             from backend.image_converter.infrastructure.ai_upscaler import (
                 resolve_thread_count,
             )
@@ -96,8 +97,6 @@ class RawRenderer:
 
     @staticmethod
     def _check_size(width: int, height: int) -> None:
-        from backend.image_converter.config import settings
-
         limit_megapixels = settings.get().upscaling.max_output_megapixels
         if width * height > limit_megapixels * 1_000_000:
             raise RawImageTooLargeError(
