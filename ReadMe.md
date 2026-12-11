@@ -165,6 +165,8 @@ Set `-e DISABLE_UPDATE_CHECK=true` to stop the browser checking GitHub for new r
 
 **REST API (optional):** the web UI runs on the API at `/api/v1`; scripts can POST an image to `/api/v1/convert` and get the result back. Set `-e ENABLE_PUBLIC_API=true` to let other websites call it and open the interactive docs at `/api/v1/docs`, and `-e PUBLIC_API_KEY=<long random string>` to require a key from every caller except the web UI. For a public host with no web UI, set `-e API_ONLY=true` and a key (the container will not start without one; the key is then a real boundary). How it works: [Architecture](docs/architecture.md#the-rest-api-apiv1).
 
+**AI assistants (MCP, optional):** let Claude Desktop, Claude Code or another MCP client convert images on your server, for example "make every photo in this folder a WebP under 300 KB". The MCP server runs on your computer, calls `/api/v1` like the web UI and is not part of the Docker image. Setup: [mcp-server](mcp-server/README.md).
+
 For more settings, such as hiding the mascot, see the **[full installation guide](https://imgcompress.karimzouine.com/docs/installation)**.
 
 ---

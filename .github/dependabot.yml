@@ -15,6 +15,7 @@ updates:
     directories:
       - "/"
       - "/.devcontainer"
+      - "/mcp-server"
     target-branch: "release/v1.1.0"
     schedule:
       interval: "weekly"

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imgcompress-mcp"
+dynamic = ["version"]
+description = "MCP server for imgcompress: convert, compress, resize and upscale images on your own server from an AI assistant."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Karim Zouine" }]
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3.0,<3",
+    "httpx2>=2.18.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9.2.0"]
+
+[project.scripts]
+imgcompress-mcp = "imgcompress_mcp.server:main"
+
+[project.urls]
+Homepage = "https://github.com/karimz1/imgcompress"
+Source = "https://github.com/karimz1/imgcompress/tree/main/mcp-server"
+
+[tool.setuptools]
+packages = ["imgcompress_mcp"]
+
+[tool.setuptools.dynamic]
+version = { attr = "imgcompress_mcp.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
