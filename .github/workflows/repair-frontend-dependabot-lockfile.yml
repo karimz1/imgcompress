@@ -149,7 +149,7 @@ jobs:
           fetch_manifest() {
             local name="$1"
             local target="frontend/${name}"
-            if gh api "repos/${REPOSITORY}/contents/frontend/${name}" \
+            if gh api --method GET "repos/${REPOSITORY}/contents/frontend/${name}" \
                  -f "ref=${MERGE_REF}" \
                  -H "Accept: application/vnd.github.raw" > "${target}.pr" 2>/dev/null; then
               mv "${target}.pr" "$target"
@@ -274,7 +274,7 @@ jobs:
           # -f puts ref in the query string with proper encoding; branch names may
           # legally contain characters like & and # that would otherwise split it.
           current_sha="$(
-            gh api "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
+            gh api --method GET "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
           )"
           new_sha="$(git hash-object "$NEW_LOCKFILE")"
 
