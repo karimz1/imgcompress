@@ -5,7 +5,8 @@ from PIL import Image
 
 from backend.image_converter.application.dtos import ConversionDetails
 from backend.image_converter.core.factory.converter_factory import ImageConverterFactory
-from backend.image_converter.core.factory.jpeg_converter import JpegConverter
+from backend.image_converter.core.factory.jpeg_converter import JpegConverter, _normalize_for_jpeg
+from backend.image_converter.core.factory.pdf_converter import _normalize_for_pdf
 from backend.image_converter.core.factory.png_converter import PngConverter
 from backend.image_converter.core.factory.rembg_png_converter import RembgPngConverter
 from backend.image_converter.core.enums.image_format import ImageFormat
@@ -45,6 +46,88 @@ def test_When_ImageContainsTransparency_Expect_JpegConverterFlattensAlpha(sample
         assert out_img.mode == "RGB"
                                            
         assert out_img.size == (64, 64)
+        assert all(abs(actual - expected) <= 2 for actual, expected in zip(out_img.getpixel((32, 32)), (127, 255, 127)))
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "LA"])
+def test_When_NormalizingTransparencyForJpeg_Expect_WhiteCompositeAtEveryAlpha(mode):
+    alphas = [0, 1, 127, 128, 254, 255]
+    colour = (30, 120, 210) if mode == "RGBA" else (70,)
+    with Image.new(mode, (len(alphas), 1)) as source:
+        source.putdata([(*colour, alpha) for alpha in alphas])
+        with _normalize_for_jpeg(source) as result:
+            rgb = colour if mode == "RGBA" else colour * 3
+            expected = [tuple((channel * alpha + 255 * (255 - alpha) + 127) // 255 for channel in rgb) for alpha in alphas]
+            assert result.mode == "RGB"
+            assert list(result.get_flattened_data()) == expected
+
+
+def test_When_PaletteImageHasTransparency_Expect_JpegFlattensOntoWhite():
+    with Image.new("P", (2, 1)) as source:
+        source.putpalette([0, 0, 0, 0, 128, 0])
+        source.putdata([0, 1])
+        source.info["transparency"] = 0
+        with _normalize_for_jpeg(source) as result:
+            assert result.mode == "RGB"
+            assert list(result.get_flattened_data()) == [(255, 255, 255), (0, 128, 0)]
+
+
+def test_When_PaletteImageHasTransparency_Expect_PdfFlattensOntoWhite():
+    with Image.new("P", (2, 1)) as source:
+        source.putpalette([0, 0, 0, 0, 128, 0])
+        source.putdata([0, 1])
+        source.info["transparency"] = 0
+        with _normalize_for_pdf(source) as result:
+            assert result.mode == "RGB"
+            assert list(result.get_flattened_data()) == [(255, 255, 255), (0, 128, 0)]
+
+
+def test_When_NormalizingExifRotationForJpeg_Expect_UprightPixelsAndNoOrientationTag():
+    red, green, yellow = (255, 0, 0), (0, 255, 0), (255, 255, 0)
+    blue, cyan, magenta = (0, 0, 255), (0, 255, 255), (255, 0, 255)
+    with Image.new("RGB", (3, 2)) as source:
+        source.putdata([red, green, yellow, blue, cyan, magenta])
+        source.getexif()[0x0112] = 6
+        result = _normalize_for_jpeg(source)
+        assert result.size == (2, 3)
+        assert list(result.get_flattened_data()) == [blue, red, cyan, green, magenta, yellow]
+        assert 0x0112 not in result.getexif()
+
+def _rotated_phone_jpeg() -> bytes:
+    """400x200 pixels stored with EXIF Orientation=6, displayed as 200x400."""
+    buf = BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (400, 200), (255, 0, 0)).save(buf, format="JPEG", exif=exif)
+    return buf.getvalue()
+
+
+def test_When_JpegHasExifRotation_Expect_PngConverterOutputsUprightImage(mock_logger):
+    output = PngConverter(logger=mock_logger).encode_to_bytes(_rotated_phone_jpeg())
+    with Image.open(BytesIO(output)) as out_img:
+        assert out_img.size == (200, 400)
+
+
+def test_When_SourceIsCmykJpeg_Expect_PngConverterOutputsRgb(mock_logger):
+    buf = BytesIO()
+    Image.new("CMYK", (8, 8), (0, 255, 255, 0)).save(buf, format="JPEG")
+    output = PngConverter(logger=mock_logger).encode_to_bytes(buf.getvalue())
+    with Image.open(BytesIO(output)) as out_img:
+        assert out_img.mode == "RGB"
+        assert all(abs(a - b) <= 4 for a, b in zip(out_img.getpixel((4, 4)), (255, 0, 0)))
+
+
+def test_When_SourceIs16BitBigEndianTiff_Expect_PngConverterKeeps16BitValues(mock_logger):
+    buf = BytesIO()
+    source = Image.new("I;16B", (8, 8), 40000)
+    source.putpixel((0, 0), 1000)
+    source.save(buf, format="TIFF")
+    output = PngConverter(logger=mock_logger).encode_to_bytes(buf.getvalue())
+    with Image.open(BytesIO(output)) as out_img:
+        assert out_img.mode in ("I", "I;16", "I;16B")
+        assert out_img.getpixel((0, 0)) == 1000
+        assert out_img.getpixel((4, 4)) == 40000
+
 
 def test_When_ImageContainsTransparency_Expect_PngConverterPreservesAlpha(sample_rgba_png, tmp_path, mock_logger):
     """
