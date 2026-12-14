@@ -113,6 +113,15 @@ export const CropDialog: React.FC<CropDialogProps> = ({
           cropDialogContentClass
         )}
         data-testid="crop-dialog"
+        onInteractOutside={(event) => {
+          // Radix Dialog >= 1.3 reports the pointerdown on the "remove saved crop"
+          // confirmation only after that confirmation has closed, so closing it with
+          // "Keep crop" would otherwise dismiss the editor as well.
+          const target = (event.detail.originalEvent.target as Element | null) ?? null;
+          if (target?.closest('[data-testid="crop-remove-confirm-dialog"]')) {
+            event.preventDefault();
+          }
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
         }}
