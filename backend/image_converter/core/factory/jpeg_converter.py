@@ -4,13 +4,14 @@ from PIL import Image, ImageOps
 from backend.image_converter.application.dtos import ConversionDetails
 from backend.image_converter.core.internals.utilities import Result
 from backend.image_converter.infrastructure.logger import Logger
-from backend.image_converter.core.interfaces.base_converter import BaseImageConverter
+from backend.image_converter.core.interfaces.base_converter import BaseImageConverter, _scale_16bit_to_8bit
 
 
 def _normalize_for_jpeg(img: Image.Image) -> Image.Image:
     """
     Ensure deterministic, JPEG-safe pixel data:
     - apply EXIF orientation in place (the caller owns the decoded image)
+    - scale 16-bit grayscale to 8 bit
     - flatten alpha onto white
     - convert to RGB (handles P/CMYK/L/etc.)
     """
@@ -18,6 +19,8 @@ def _normalize_for_jpeg(img: Image.Image) -> Image.Image:
         ImageOps.exif_transpose(img, in_place=True)
     except Exception:
         pass
+
+    img = _scale_16bit_to_8bit(img)
 
     if img.mode == "PA" or (img.mode == "P" and "transparency" in img.info):
         img = img.convert("RGBA")
