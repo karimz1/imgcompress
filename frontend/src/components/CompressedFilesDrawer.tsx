@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -107,7 +108,7 @@ export default CompressedFilesDrawer;
 
 function formatDuration(
   seconds: number,
-  t: (key: string, options?: Record<string, unknown>) => string
+  t: TFunction
 ): string {
   const total = Math.max(1, Math.round(seconds));
   const minutes = Math.floor(total / 60);
