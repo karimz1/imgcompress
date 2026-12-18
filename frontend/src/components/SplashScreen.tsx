@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@/components/visually-hidden";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -424,7 +425,7 @@ export function SplashScreen({
 
 function describeProgress(
   progress: JobProgress | null,
-  t: (key: string, options?: Record<string, unknown>) => string
+  t: TFunction
 ): string | null {
   if (!progress) return null;
   if (progress.waiting) return t("splash.waitingForUpscale");
