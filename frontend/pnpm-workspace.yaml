@@ -1,3 +1,6 @@
 allowBuilds:
   sharp: true
   pnpm: true
+
+overrides:
+  "@radix-ui/react-dialog": "$@radix-ui/react-dialog"
