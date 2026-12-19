@@ -54,8 +54,8 @@ importers:
         specifier: ^0.4.1
         version: 0.4.1
       flag-icons:
-        specifier: ^7.7.0
-        version: 7.7.0
+        specifier: ^7.8.0
+        version: 7.8.0
       i18next:
         specifier: ^27.2.7
         version: 27.2.12(typescript@6.0.3)
@@ -1329,8 +1329,8 @@ packages:
     resolution: {integrity: sha512-d15nlW+KKq82TlItRvCHtJ8NXCX0nwz2SEUR1MOT8W50c5q2se551ZFdhITFrWohl/5wbRPfMMF9jq4Oj1xRGQ==}
     engines: {node: '>= 22'}
 
-  flag-icons@7.7.0:
-    resolution: {integrity: sha512-0BoOsI3WiUpvduQlqWa+ugDloBd8TBY6EfirVHNmr+9sgw9qkw/M9kbqZrS+x0IUd8MVSBS1tnz6fh5Bhu/27g==}
+  flag-icons@7.8.0:
+    resolution: {integrity: sha512-L0rpufvED300v7VkecumqIHAy9/tSKOzOIkg1QLkuhx+lZ2hCvmZwxAzdPO6pug4bXpYp0Eo0sWU/ztEk/CYhw==}
 
   get-nonce@1.0.1:
     resolution: {integrity: sha512-FJhYRoDaiatfEkUK8HKlicmu/3SGFD51q3itKDGoSTysQJBnfOcxU5GxnhE1E6soB76MbT0MBtnKJuXyAx+96Q==}
@@ -2627,7 +2627,7 @@ snapshots:
 
   file-selector@5.0.3: {}
 
-  flag-icons@7.7.0: {}
+  flag-icons@7.8.0: {}
 
   get-nonce@1.0.1: {}
 
