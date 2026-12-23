@@ -8,7 +8,7 @@ import {
   type PdfQualityOption,
 } from "@/lib/pdfQuality";
 import { useDropzone } from "react-dropzone";
-import { Check, Crop as CropIcon, Info, Loader2, Sparkles, Timer, Trash, TriangleAlert, X } from "lucide-react";
+import { Check, Crop as CropIcon, Info, Loader2, Sparkles, Timer, Trash, TriangleAlert, Upload, X } from "lucide-react";
 import { useMountedTheme } from "@/hooks/useMountedTheme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -263,7 +263,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
               <div
                 key={file.name}
                 className={cn(
-                  "flex flex-col items-stretch gap-2 rounded-md p-2 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+                  "flex min-w-0 flex-col items-stretch gap-2 rounded-xl p-3 transition-colors sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
                   filePillClass
                 )}
                 data-testid="dropzone-added-file-wrapper"
@@ -442,24 +442,39 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
       <div
         {...getRootProps()}
         className={cn(
-          "border-2 border-dashed rounded-md p-6 text-center transition-colors",
-          isDragActive ? "border-blue-400" : isDarkTheme ? "border-gray-700" : "border-slate-300",
-          isDarkTheme ? "bg-black/30 text-gray-100" : "bg-white/80 text-slate-800 shadow-inner",
-          isLoading && "opacity-50 cursor-not-allowed"
+          "group flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-5 text-center transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:min-h-40 sm:gap-3 sm:p-8",
+          isDragActive
+            ? "border-blue-500 bg-blue-500/10"
+            : isDarkTheme
+              ? "border-gray-700 bg-black/25 text-gray-100 hover:border-blue-400 hover:bg-blue-500/5"
+              : "border-slate-300 bg-slate-50/80 text-slate-800 shadow-inner hover:border-blue-400 hover:bg-blue-50/70",
+          isLoading && "cursor-not-allowed opacity-50"
         )}
+        data-testid="dropzone-surface"
       >
         <input {...getInputProps()} data-testid="dropzone-input" />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-11 w-11 items-center justify-center rounded-full transition-colors sm:h-12 sm:w-12",
+            isDarkTheme
+              ? "bg-blue-400/10 text-blue-300 group-hover:bg-blue-400/15"
+              : "bg-blue-500/10 text-blue-700 group-hover:bg-blue-500/15"
+          )}
+        >
+          {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+        </span>
         {isDragActive ? (
-          <p className={cn("font-semibold", isDarkTheme ? "text-blue-300" : "text-blue-600")}>
+          <p className={cn("text-sm font-semibold sm:text-base", isDarkTheme ? "text-blue-300" : "text-blue-700")}>
             {t("form.dropzone.dragActive")}
           </p>
         ) : isLoading ? (
-          <p>{t("form.dropzone.processing")}</p>
+          <p className="text-sm font-semibold sm:text-base">{t("form.dropzone.processing")}</p>
         ) : (
-          <p>{t("form.dropzone.idle")}</p>
+          <p className="text-sm font-semibold sm:text-base">{t("form.dropzone.idle")}</p>
         )}
         <p
-          className={cn("mt-1 text-xs", isDarkTheme ? "text-gray-400" : "text-slate-500")}
+          className={cn("max-w-full break-words text-xs", isDarkTheme ? "text-gray-400" : "text-slate-500")}
           data-testid="dropzone-max-size"
         >
           {t("form.dropzone.maxSize", { size: uploadLimitText })}
@@ -1156,12 +1171,13 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
 
       {cropDialogNode}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <Button
           type="submit"
           variant="default"
           disabled={isLoading || !outputFormat}
           data-testid="convert-btn"
+          className="min-h-11 w-full sm:w-auto sm:min-w-44"
         >
           {isLoading ? (
             <div className="flex items-center gap-2">
@@ -1178,7 +1194,7 @@ const FileConversionForm: React.FC<FileConversionFormProps> = ({
           onClick={clearFileSelection}
           disabled={isLoading}
           className={cn(
-            "flex items-center gap-2 outline outline-1",
+            "min-h-11 w-full items-center gap-2 outline outline-1 sm:w-auto",
             isDarkTheme ? "outline-gray-700" : "outline-slate-300"
           )}
         >
