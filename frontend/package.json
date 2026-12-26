@@ -56,6 +56,6 @@
     "pdf-lib": "^1.17.1",
     "pnpm": "^12.29.0",
     "tailwindcss": "^4.3.4",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   }
 }
