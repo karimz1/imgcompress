@@ -51,11 +51,20 @@
     <a href="https://coolify.io/docs/services/imgcompress?utm_source=github.com">
       <img src="https://img.shields.io/badge/Coolify-Official%20Service-8b5cf6?style=flat-square&logoColor=white" alt="Available as an official Coolify service" />
     </a>
+    <a href="https://dokploy.com/templates/imgcompress">
+      <img src="https://img.shields.io/badge/Dokploy-Template-8b5cf6?style=flat-square&logoColor=white" alt="Available as a Dokploy template" />
+    </a>
+    <a href="https://xcloud.host/imgcompress-hosting/">
+      <img src="https://img.shields.io/badge/xCloud-One--Click%20Deploy-8b5cf6?style=flat-square&logoColor=white" alt="Available for one-click deployment on xCloud" />
+    </a>
     <a href="https://selfhostedworld.com/software/imgcompress">
       <img src="https://img.shields.io/badge/SelfHostedWorld-Featured-1e40af?style=flat-square" alt="Featured on SelfHostedWorld" />
     </a>
     <a href="https://selfh.st/apps/?search=imgcompress">
       <img src="https://img.shields.io/badge/selfh.st-Featured-1e40af?style=flat-square" alt="Featured on selfh.st" />
+    </a>
+    <a href="https://selfhosted.anchras.com/projects/imgcompress">
+      <img src="https://img.shields.io/badge/Anchras-Listed-1e40af?style=flat-square" alt="Listed in the Anchras Directory" />
     </a>
     <a href="https://alternativeto.net/software/imgcompress/about">
       <img src="https://img.shields.io/badge/AlternativeTo-Listed-1e40af?style=flat-square" alt="Listed on AlternativeTo" />
@@ -254,7 +263,9 @@ ImgCompress is recognized across the self-hosted community and featured on curat
 
 - **[Awesome Self-Hosted](https://github.com/awesome-selfhosted/awesome-selfhosted#readme)** [![Stars](https://img.shields.io/github/stars/awesome-selfhosted/awesome-selfhosted?style=flat-square&label=&color=f4d03f&logo=github&logoColor=black)](https://github.com/awesome-selfhosted/awesome-selfhosted): Community-curated index of self-hosted software.
 - **[Coolify](https://github.com/coollabsio/coolify)** [![Stars](https://img.shields.io/github/stars/coollabsio/coolify?style=flat-square&label=&color=f4d03f&logo=github&logoColor=black)](https://github.com/coollabsio/coolify): Open-source PaaS — available as an **official Coolify service**.
+- **[Dokploy](https://dokploy.com/templates/imgcompress)** [![Stars](https://img.shields.io/github/stars/Dokploy/dokploy?style=flat-square&label=&color=f4d03f&logo=github&logoColor=black)](https://github.com/Dokploy/dokploy): Open-source PaaS — available as a **Dokploy template** for Docker Compose deployment.
 - **[SelfHostedWorld](https://selfhostedworld.com/software/imgcompress)** & **[selfh.st](https://selfh.st/apps/?search=imgcompress)**: Featured directories and registries for self-hosting enthusiasts.
+- **[Anchras Directory](https://selfhosted.anchras.com/projects/imgcompress)**: Curated directory of self-hosted apps for homelabs, including system requirements for ImgCompress.
 - **[xCloud](https://xcloud.host/imgcompress-hosting/)**: Offers one-click deployment of ImgCompress on a cloud server. **ImgCompress itself is free** — you only pay for the cloud server provided by xCloud. (I'm not affiliated with xCloud.)
 - **[AlternativeTo](https://alternativeto.net/software/imgcompress/about)** & **[PitchHut](https://www.pitchhut.com/project/imgcompress-toolbox)**: Listed as a privacy-respecting local image processing alternative.
 
