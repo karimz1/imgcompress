@@ -804,6 +804,31 @@ export const en = {
       ],
     },
   },
+  aiRemove: {
+    title: "AI Remove",
+    hint: "Select an area around the object. AI Remove keeps surrounding details intact and fills only the selection.",
+    presetLabel: "Removal preset",
+    presets: {
+      logo: "Remove logo",
+      watermark: "Remove watermark",
+      text: "Remove text",
+      object: "Remove object",
+      person: "Remove person",
+    },
+    presetHints: {
+      logo: "Tight margin for crisp logo edges and drop shadows.",
+      watermark: "Native-resolution pass for overlays and long watermark strips.",
+      text: "Minimal margin to keep nearby details sharp.",
+      object: "Balanced margin and smooth edge blend for everyday objects.",
+      person: "Wider margin and context for silhouettes and cast shadows.",
+    },
+    processing: "Removing selection...",
+    processingHint: "High-quality processing runs locally on CPU and can take a moment.",
+    cancel: "Cancel AI Remove",
+    preview: "Preview full image",
+    save: "Download edited PNG",
+    discard: "Discard result",
+  },
 } as const;
 
 export type Translations = typeof en;
