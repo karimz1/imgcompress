@@ -1,11 +1,18 @@
 # AI Remove
 
-From the repository root run `python scripts/download_lama.py` with Python 3.11 or later.
-This downloads the [Carve LaMa FP32 model](https://huggingface.co/Carve/LaMa-ONNX/blob/main/lama_fp32.onnx)
-(208 MB) and verifies its SHA-256 before installation. Alternatively set
-`LAMA_MODEL_PATH` to an existing copy on the server. With Docker Compose add
-`- ./.models/lama_fp32.onnx:/container/.models/lama_fp32.onnx:ro` under the app's
-volumes after downloading. Restart the server after changing weights.
+Build and run this branch from the repository root with BuildKit enabled.
+
+```sh
+docker build -t imgcompress:lama .
+docker run --rm -p 127.0.0.1:3002:5000 imgcompress:lama
+```
+
+Open http://localhost:3002. The default Compose file uses the published latest image.
+The local build downloads the [Carve LaMa FP32 model](https://huggingface.co/Carve/LaMa-ONNX/blob/main/lama_fp32.onnx)
+(208 MB), checks its SHA-256 and runs a sample inference as the runtime user.
+No model volume or runtime download is required. Outside Docker the server checks
+`LAMA_MODEL_PATH` first, then `lama_fp32.onnx` in `IMGCOMPRESS_MODEL_HOME`
+(default `.models`).
 
 Open a still JPEG, PNG or WebP in the editor. In Crop, choose a free aspect ratio,
 draw a rectangle around the object with a small margin and click **AI Remove**.

@@ -261,6 +261,11 @@ RUN --mount=type=cache,target=/home/nonroot/.cache/upscale-weights,uid=65532,gid
     /build/venv/bin/python build_upscale_model.py /build/models \
         --cache /home/nonroot/.cache/upscale-weights
 
+# Cache the verified LaMa weights independently of application changes.
+FROM scratch AS lama-model-stage
+ADD --checksum=sha256:1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6 \
+    https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx /lama_fp32.onnx
+
 # Stage 3: FINAL RUNTIME
 # ------------------------------------------------------------------------------------------
 FROM dhi.io/debian-base:trixie-debian13@sha256:80a0897e009a3950d7f3dbe706bc793757a2116152bf8ffeddcb3dff464df0f1 AS final-stage
@@ -286,6 +291,7 @@ COPY --from=backend-build-stage --chown=65532:65532 /container/python /container
 COPY --from=backend-build-stage --chown=65532:65532 /container/venv /container/venv
 COPY --from=backend-build-stage --chown=65532:65532 /container/.u2net /container/.u2net
 COPY --from=upscale-model-stage --chown=65532:65532 /build/models /container/.models
+COPY --from=lama-model-stage --chown=65532:65532 /lama_fp32.onnx /container/.models/lama_fp32.onnx
 COPY --from=backend-build-stage --chown=65532:65532 /container/backend/ /container/backend
 COPY --from=backend-build-stage --chown=65532:65532 /container/entrypoint.py /container/entrypoint.py
 COPY --from=backend-build-stage --chown=65532:65532 /container/healthcheck.py /container/healthcheck.py
@@ -302,6 +308,9 @@ COPY --from=frontend-build-stage --chown=65532:65532 /app/frontend/public \
 USER nonroot
 
 EXPOSE 5000
+
+# Exercise the bundled LaMa model as the runtime user.
+RUN ["/container/venv/bin/python", "-c", "from PIL import Image; from backend.image_converter.infrastructure import lama; lama._fill(Image.new('RGB', (96, 96), 'gray'), (32, 32, 32, 32), lama._session())"]
 
 # Check the Cairo shared-library closure in the shell-free runtime image.
 RUN ["/container/venv/bin/python", "-c", "import cairosvg; assert cairosvg.svg2png(bytestring=b'<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"1\" height=\"1\"/></svg>').startswith(b'\\x89PNG')"]

@@ -19,7 +19,8 @@ class ModelUnavailable(RuntimeError):
 
 @lru_cache(maxsize=1)
 def _session():
-    path = Path(os.environ.get("LAMA_MODEL_PATH", ".models/lama_fp32.onnx"))
+    home = Path(os.environ.get("IMGCOMPRESS_MODEL_HOME", ".models"))
+    path = Path(os.environ.get("LAMA_MODEL_PATH", home / "lama_fp32.onnx"))
     if not path.is_file():
         raise ModelUnavailable("AI Remove needs lama_fp32.onnx. Set LAMA_MODEL_PATH on the server.")
     import onnxruntime as ort
