@@ -176,9 +176,9 @@ def _happy_render(client):
 def _happy_remove(client):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(routes.lama, "_session", lambda: None)
-        patch.setattr(routes.lama, "_fill", lambda image, rect, session: None)
+        patch.setattr(routes.lama, "_fill", lambda image, rect, session, preset="object": None)
         return _post(client, "/api/v1/editor/remove", {
-            "file": _image(), "x": "1", "y": "2", "width": "8", "height": "5",
+            "file": _image(), "x": "1", "y": "2", "width": "8", "height": "5", "preset": "logo",
         })
 
 
@@ -281,6 +281,10 @@ VALIDATION = {
     ],
     ("post", "/editor/remove"): [
         (lambda c: _post(c, "/api/v1/editor/remove", {}), 400, "pixels"),
+        (lambda c: _post(c, "/api/v1/editor/remove", {"x": "1", "y": "2", "width": "8", "height": "5"}), 400, "file"),
+        (lambda c: _post(c, "/api/v1/editor/remove", {
+            "file": _image(), "x": "1", "y": "2", "width": "8", "height": "5", "preset": "invalid",
+        }), 400, "preset"),
     ],
     ("post", "/editor/assets"): [
         (lambda c: _post(c, "/api/v1/editor/assets", {}), 400, ""),

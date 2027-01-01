@@ -392,8 +392,9 @@ def remove_selection():
         return error(400, "Provide x, y, width and height in pixels.")
     if not upload:
         return error(400, "Select a file.")
+    preset = request.form.get("preset") or lama.DEFAULT_PRESET
     try:
-        png = lama.remove(upload.stream, rect, _config.upscaling.max_output_megapixels)
+        png = lama.remove(upload.stream, rect, _config.upscaling.max_output_megapixels, preset=preset)
     except (OverflowError, Image.DecompressionBombError):
         return error(413, "Image exceeds the AI Remove pixel limit.")
     except lama.ModelUnavailable as exc:

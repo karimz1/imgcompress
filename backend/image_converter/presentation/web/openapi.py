@@ -117,6 +117,7 @@ _WHEN = {
     "preview": "Use to show or crop any input (PSD, HEIC, RAW and more) as PNG before editing. Nothing to call before.",
     "edit": "Use to crop or fit one image, with backgrounds, text and picture layers. Pictures for layers "
     "come from POST /editor/assets first.",
+    "removeSelection": "Whenever the local inpainting model is installed in the container.",
     "uploadEditorAsset": "Call before POST /edit when you use picture layers or a stored background: keep "
     "`session` and `asset`.",
     "storageInfo": "Admin: disk space of the temporary files. Nothing to call before.",
@@ -593,13 +594,19 @@ def _paths(base: str, keyed: bool = True) -> dict:
         }},
         "/editor/remove": {"post": {
             "tags": ["Editor"], "operationId": "removeSelection",
-            "summary": "Remove a rectangular selection with local LaMa",
-            "description": "Use EXIF-oriented source pixels. The server needs lama_fp32.onnx.",
+            "summary": "Remove a rectangular selection with local AI inpainting",
+            "description": "Use EXIF-oriented source pixels. The container needs lama_fp32.onnx.",
             "requestBody": _form((), required=("file", "x", "y", "width", "height"), extra={
                 "file": {"type": "string", "format": "binary", "description": "Still PNG, JPEG or WebP."},
                 **{name: {"type": "integer", "minimum": int(name in ("width", "height")),
                           "description": f"Selection {name} in source pixels."}
                    for name in ("x", "y", "width", "height")},
+                "preset": {
+                    "type": "string",
+                    "enum": ["logo", "watermark", "text", "object", "person"],
+                    "default": "object",
+                    "description": "Removal preset controlling mask margin, edge blending, and context size.",
+                },
             }),
             "responses": {"200": {"description": "Full-size edited image.", "content": {
                 "image/png": {"schema": {"type": "string", "format": "binary"}}}},
