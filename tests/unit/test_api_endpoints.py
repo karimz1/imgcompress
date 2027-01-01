@@ -173,6 +173,15 @@ def _happy_render(client):
     return response
 
 
+def _happy_remove(client):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(routes.lama, "_session", lambda: None)
+        patch.setattr(routes.lama, "_fill", lambda image, rect, session: None)
+        return _post(client, "/api/v1/editor/remove", {
+            "file": _image(), "x": "1", "y": "2", "width": "8", "height": "5",
+        })
+
+
 def _happy_asset(client):
     response = _post(client, "/api/v1/editor/assets", {"file": _image("bg.png")})
     assert response.get_json()["width"] == 40
@@ -199,6 +208,7 @@ HAPPY = {
     ("get", "/jobs/{job_id}/zip"): (_happy_job_zip, 200),
     ("post", "/preview"): (_happy_render, 200),
     ("post", "/edit"): (_happy_edit, 200),
+    ("post", "/editor/remove"): (_happy_remove, 200),
     ("post", "/editor/assets"): (_happy_asset, 200),
     ("get", "/storage"): (_get("/storage"), 200),
     ("get", "/storage/files"): (_get("/storage/files"), 200),
@@ -268,6 +278,9 @@ VALIDATION = {
     ("post", "/edit"): [
         (lambda c: _post(c, "/api/v1/edit", {}), 400, ""),
         (lambda c: _post(c, "/api/v1/edit", {"file": _image(), "fit_width": "0", "fit_height": "20"}), 400, ""),
+    ],
+    ("post", "/editor/remove"): [
+        (lambda c: _post(c, "/api/v1/editor/remove", {}), 400, "pixels"),
     ],
     ("post", "/editor/assets"): [
         (lambda c: _post(c, "/api/v1/editor/assets", {}), 400, ""),
@@ -384,7 +397,7 @@ def test_StorageManagementOff_Expect_StorageRoutes403(configure, monkeypatch):
 
 def test_EveryDocumentedOperation_Expect_TestsForItHere():
     documented = set(OPERATIONS)
-    assert len(documented) == 27
+    assert len(documented) == 28
     happy = set(HAPPY) | set(HAPPY_ELSEWHERE)
     assert documented - happy == set(), "operations without a happy-path test"
     assert happy - documented == set(), "tests for operations that are not documented"

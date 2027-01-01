@@ -63,6 +63,7 @@ EXAMPLE_PREVIEW = (
 )
 
 _ERROR_EXAMPLES = {
+    503: "AI Remove needs lama_fp32.onnx.",
     400: "'quality' must be a whole number between 1 and 100.",
     401: f"Send the API key as 'Authorization: Bearer <key>' or '{API_KEY_HEADER}: <key>'.",
     403: "This container does not accept requests from other websites. Set ENABLE_PUBLIC_API=true to allow them.",
@@ -75,6 +76,7 @@ _ERROR_EXAMPLES = {
     500: "An unexpected error occurred. See the container logs for details.",
 }
 _ERROR_TEXT = {
+    503: "The optional inpainting model is not installed.",
     400: "Invalid options or form. `message` says which field and what is allowed.",
     401: "PUBLIC_API_KEY is set and the request is neither from the web UI nor carries the key.",
     403: "A browser on another website sent this while ENABLE_PUBLIC_API is off, "
@@ -588,6 +590,20 @@ def _paths(base: str, keyed: bool = True) -> dict:
                 }},
                 **_errors(400, 410, 413),
             },
+        }},
+        "/editor/remove": {"post": {
+            "tags": ["Editor"], "operationId": "removeSelection",
+            "summary": "Remove a rectangular selection with local LaMa",
+            "description": "Use EXIF-oriented source pixels. The server needs lama_fp32.onnx.",
+            "requestBody": _form((), required=("file", "x", "y", "width", "height"), extra={
+                "file": {"type": "string", "format": "binary", "description": "Still PNG, JPEG or WebP."},
+                **{name: {"type": "integer", "minimum": int(name in ("width", "height")),
+                          "description": f"Selection {name} in source pixels."}
+                   for name in ("x", "y", "width", "height")},
+            }),
+            "responses": {"200": {"description": "Full-size edited image.", "content": {
+                "image/png": {"schema": {"type": "string", "format": "binary"}}}},
+                **_errors(400, 413, 422, 503)},
         }},
         "/editor/assets": {"post": {
             "tags": ["Editor"], "operationId": "uploadEditorAsset",

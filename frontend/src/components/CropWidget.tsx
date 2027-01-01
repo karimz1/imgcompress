@@ -12,6 +12,7 @@ import React, {
 import { Minus, Moon, Plus, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
+import { AiRemove } from "@/components/crop/AiRemove";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -781,6 +782,14 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
               </summary>
               <div className="pt-3">{renderCropDimensions(suffix)}</div>
             </details>
+            {crop && imgSize && (
+              <AiRemove
+                key={JSON.stringify([file.name, file.lastModified, crop])}
+                file={file}
+                crop={crop}
+                size={imgSize}
+              />
+            )}
             <CropShortcutsList surfaceClass={shortcutsSurface} />
           </>
         )}

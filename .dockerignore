@@ -30,3 +30,4 @@ frontend/node_modules
 # Exclude other unnecessary files
 README.md
 LICENSE
+.models/
