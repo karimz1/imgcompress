@@ -58,7 +58,7 @@ importers:
         version: 7.10.0
       i18next:
         specifier: ^27.2.13
-        version: 27.2.13(typescript@7.1.2)
+        version: 27.2.17(typescript@7.1.2)
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.2.18)(react@19.2.8)
@@ -79,7 +79,7 @@ importers:
         version: 20.2.3(@types/react@19.2.18)(react@19.2.8)
       react-i18next:
         specifier: ^17.1.13
-        version: 17.1.13(i18next@27.2.13(typescript@7.1.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@7.1.2)
+        version: 17.1.13(i18next@27.2.17(typescript@7.1.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@7.1.2)
       react-toastify:
         specifier: ^11.1.0
         version: 11.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -1525,8 +1525,8 @@ packages:
   html-parse-stringify@4.0.1:
     resolution: {integrity: sha512-0zHsZJrK7S3K2aucXWL6ycoYJ/iNtIcFHC/nYQgFklPtrv5LpJctIiSCroWZWeuoXvuyFdzp6KzjJQ+OT5MfFw==}
 
-  i18next@27.2.13:
-    resolution: {integrity: sha512-0B1hvWlkZiKAv42gbpafbzV/q6UIUv4p4ZuQgUOjNa66DvZRVzizA47gXTzA+dgJaUDAnX0YF2oUpC1P0QwSgw==}
+  i18next@27.2.17:
+    resolution: {integrity: sha512-VZAEDI25uGsPVmOAeYk8a29XSGmTrJEP83ajqUNXWO301xSAV7/tWMcobE3nkPnI74dZtyo+f7qBLxHCQJYF1w==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -2927,7 +2927,7 @@ snapshots:
 
   html-parse-stringify@4.0.1: {}
 
-  i18next@27.2.13(typescript@7.1.2):
+  i18next@27.2.17(typescript@7.1.2):
     optionalDependencies:
       typescript: 7.1.2
 
@@ -3086,11 +3086,11 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.18
 
-  react-i18next@17.1.13(i18next@27.2.13(typescript@7.1.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@7.1.2):
+  react-i18next@17.1.13(i18next@27.2.17(typescript@7.1.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@7.1.2):
     dependencies:
       '@babel/runtime': 7.29.13
       html-parse-stringify: 4.0.1
-      i18next: 27.2.13(typescript@7.1.2)
+      i18next: 27.2.17(typescript@7.1.2)
       react: 19.2.8
       use-sync-external-store: 1.7.0(react@19.2.8)
     optionalDependencies:
