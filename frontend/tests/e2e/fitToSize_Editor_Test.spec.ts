@@ -310,6 +310,9 @@ test("Crop and Fit tabs keep separate drafts, and Save uses the selected tab", a
   // Keyboard navigation also starts the initial preview without an Auto fit click.
   await page.getByTestId("crop-tab-crop").focus();
   await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("crop-tab-remove")).toBeFocused();
+  await expect(page.getByTestId("crop-tab-remove")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("crop-tab-fit")).toBeFocused();
   await expect(page.getByTestId("crop-save-btn")).toBeEnabled();
   await expect(page.getByTestId("crop-preset-1:1")).toHaveCount(0);

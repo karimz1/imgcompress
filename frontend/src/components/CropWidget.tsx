@@ -1226,7 +1226,7 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
           {/* Desktop: fixed right-hand control panel */}
           <div
             className={cn(
-              "crop-editor-fade-in hidden lg:flex lg:w-[24rem] xl:w-[26rem] shrink-0 flex-col gap-3 rounded-md border p-3 backdrop-blur-md overflow-hidden",
+              "crop-editor-fade-in hidden lg:flex lg:w-[24rem] min-w-0 shrink-0 flex-col gap-3 rounded-md border p-3 backdrop-blur-md overflow-hidden",
               controlPanelSurface,
             )}
             data-testid="crop-side-panel"
