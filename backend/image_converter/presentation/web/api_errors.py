@@ -14,6 +14,7 @@ ERROR_NAMES = {
     413: "Payload Too Large",
     415: "Unsupported Media Type",
     422: "Unprocessable Entity",
+    503: "Service Unavailable",
     500: "Internal Server Error",
 }
 

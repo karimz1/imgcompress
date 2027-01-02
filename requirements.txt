@@ -12,6 +12,8 @@ psd-tools==1.27.0
 rawpy==0.28.0
 CairoSVG==2.9.1
 rembg==2.0.87
+# Prevent PyMatting from resolving to legacy Numba/llvmlite builds on Python 3.14.
+numba>=0.63.0; python_version >= "3.14"
 onnxruntime==1.32.0
 fpdf2==2.9.0
 apprise==2.3.0

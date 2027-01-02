@@ -234,3 +234,5 @@ docs/assets/vendor/
 work/
 test-reports/
 ci-logs/
+
+/.models/

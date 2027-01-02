@@ -9,9 +9,10 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Minus, Moon, Plus, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
+import { Eraser, Loader2, Minus, Moon, Plus, RotateCcw, SlidersHorizontal, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
+import { AiRemove, AiRemoveCanvas, useAiRemove } from "@/components/crop/AiRemove";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,6 +74,7 @@ import { isTyping, StageToolbar } from "@/components/crop/StageToolbar";
 import { useCompactEditor } from "@/components/crop/useCompactEditor";
 import {
   COMPACT_TABS,
+  EDITOR_TABS,
   CropEditorTabs,
   type EditorTab,
 } from "@/components/crop/CropEditorTabs";
@@ -163,9 +165,12 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
       : null,
   );
   const [fitCrop, setFitCrop] = useState<Rect | null>(manualCrop);
-  const fitting = fitAvailable && activeTab !== "crop";
+  const removing = activeTab === "remove";
+  const fitting = fitAvailable && activeTab !== "crop" && !removing;
   const compact = useCompactEditor();
-  const visibleTabs = compact ? COMPACT_TABS : undefined;
+  const visibleTabs = !fitAvailable ? (["crop", "remove"] as EditorTab[]) : compact ? COMPACT_TABS : EDITOR_TABS;
+  const removal = useAiRemove(file, imgSize);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   // A double-click on a stage text asks the layers panel to focus its field.
   const [editRequest, setEditRequest] = useState(0);
   const backgroundInput = useRef<HTMLInputElement | null>(null);
@@ -606,26 +611,25 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
 
   const renderControlsHeader = (suffix = "") => (
     <div className="flex shrink-0 items-center gap-2">
-      {fitAvailable && (
-        <CropEditorTabs
-          value={activeTab}
-          onChange={(tab) => {
-            setActiveTab(tab);
-            if (tab === "background" && fit.output?.mode === "image" && fit.backgroundImage) {
-              fit.setSelected("background");
-            } else if (
-              fit.selected === "background" ||
-              (fit.selected === "image" && tab !== "fit")
-            ) {
-              fit.setSelected(null);
-            }
-            resetView();
-          }}
-          tabs={visibleTabs}
-          suffix={suffix}
-          disabled={fit.batchWorking}
-        />
-      )}
+      <CropEditorTabs
+        value={activeTab}
+        onChange={(tab) => {
+          if (removal.busy) return;
+          setActiveTab(tab);
+          if (tab === "background" && fit.output?.mode === "image" && fit.backgroundImage) {
+            fit.setSelected("background");
+          } else if (
+            fit.selected === "background" ||
+            (fit.selected === "image" && tab !== "fit")
+          ) {
+            fit.setSelected(null);
+          }
+          resetView();
+        }}
+        tabs={visibleTabs}
+        suffix={suffix}
+        disabled={fit.batchWorking || removal.busy}
+      />
       <div className="ml-auto shrink-0">
         <Button
           type="button"
@@ -710,13 +714,13 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
   const renderAdjustControls = (suffix = "") => (
     <div className="space-y-4">
       <div
-        role={fitAvailable ? "tabpanel" : undefined}
+        role="tabpanel"
         id={`crop-editor-panel-crop${suffix}`}
-        aria-labelledby={fitAvailable ? `crop-editor-tab-crop${suffix}` : undefined}
-        hidden={fitting}
+        aria-labelledby={`crop-editor-tab-crop${suffix}`}
+        hidden={fitting || removing}
         className="space-y-4"
       >
-        {!fitting && (
+        {!fitting && !removing && (
           <>
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -892,7 +896,21 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
           {fitting && <FitStatus fit={fit} suffix={suffix} canApplyToAll={!!onApplyFitToAll} />}
         </>
       )}
-      {initialCrop && onClearCrop && (
+      {removing && imgSize && (
+        <div
+          role="tabpanel"
+          id={`crop-editor-panel-remove${suffix}`}
+          aria-labelledby={`crop-editor-tab-remove${suffix}`}
+        >
+          <AiRemove
+            controller={removal}
+            size={imgSize}
+            suffix={suffix}
+            onDraw={suffix === "-mobile" ? () => setMobileDrawerOpen(false) : undefined}
+          />
+        </div>
+      )}
+      {!removing && initialCrop && onClearCrop && (
         <Button
           type="button"
           variant="outline"
@@ -921,11 +939,11 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
       </Button>
       <Button
         type="button"
-        variant="default"
+        variant={removing ? "outline" : "default"}
         size="sm"
         onClick={handleSave}
         disabled={
-          editorBusy || (fitting && (!fit.previewCurrent || !!fit.error))
+          removal.busy || editorBusy || (fitting && (!fit.previewCurrent || !!fit.error))
         }
         data-testid={`crop-save-btn${suffix}`}
         className={btnClass}
@@ -1080,67 +1098,77 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
                     className:
                       "absolute inset-0 h-full w-full pointer-events-none",
                   })}
-                  <div
-                    className="absolute inset-0 bg-black/55 pointer-events-none"
-                    style={{ clipPath: buildPercentClip(crop, imgSize) }}
-                  />
-                  <div
-                    className={cn(
-                      "absolute border-sky-400/85 outline-none focus-visible:ring-2 focus-visible:ring-sky-300",
-                      canPan ? "cursor-grab" : "cursor-move"
-                    )}
-                    style={{
-                      left: `${(crop.x / imgSize.width) * 100}%`,
-                      top: `${(crop.y / imgSize.height) * 100}%`,
-                      width: `${(crop.width / imgSize.width) * 100}%`,
-                      height: `${(crop.height / imgSize.height) * 100}%`,
-                      borderStyle: "solid",
-                      borderWidth: `${borderPx}px`,
-                    }}
-                    onPointerDown={startMove}
-                    onKeyDown={onSelectionKeyDown}
-                    tabIndex={0}
-                    role="group"
-                    aria-label={t("crop.selectionKeyboard")}
-                    data-testid="crop-selection"
-                  >
-                    <div className="pointer-events-none absolute inset-0">
-                      <div
-                        className="absolute inset-y-0 left-1/3 bg-white/40"
-                        style={{ width: `${gridPx}px` }}
-                      />
-                      <div
-                        className="absolute inset-y-0 left-2/3 bg-white/40"
-                        style={{ width: `${gridPx}px` }}
-                      />
-                      <div
-                        className="absolute inset-x-0 top-1/3 bg-white/40"
-                        style={{ height: `${gridPx}px` }}
-                      />
-                      <div
-                        className="absolute inset-x-0 top-2/3 bg-white/40"
-                        style={{ height: `${gridPx}px` }}
-                      />
-                    </div>
-                    {!spaceDown &&
-                      HANDLE_DEFS.map((h) => (
+                  {removing ? (
+                    <AiRemoveCanvas
+                      controller={removal}
+                      size={imgSize}
+                      zoom={zoom}
+                      spaceDown={spaceDown}
+                      isGesturing={isGesturing}
+                    />
+                  ) : <>
+                    <div
+                      className="absolute inset-0 bg-black/55 pointer-events-none"
+                      style={{ clipPath: buildPercentClip(crop, imgSize) }}
+                    />
+                    <div
+                      className={cn(
+                        "absolute border-sky-400/85 outline-none focus-visible:ring-2 focus-visible:ring-sky-300",
+                        canPan ? "cursor-grab" : "cursor-move"
+                      )}
+                      style={{
+                        left: `${(crop.x / imgSize.width) * 100}%`,
+                        top: `${(crop.y / imgSize.height) * 100}%`,
+                        width: `${(crop.width / imgSize.width) * 100}%`,
+                        height: `${(crop.height / imgSize.height) * 100}%`,
+                        borderStyle: "solid",
+                        borderWidth: `${borderPx}px`,
+                      }}
+                      onPointerDown={startMove}
+                      onKeyDown={onSelectionKeyDown}
+                      tabIndex={0}
+                      role="group"
+                      aria-label={t("crop.selectionKeyboard")}
+                      data-testid="crop-selection"
+                    >
+                      <div className="pointer-events-none absolute inset-0">
                         <div
-                          key={h.id}
-                          onPointerDown={startResize(h.id)}
-                          data-testid={`crop-handle-${h.id}`}
-                          className={cn(
-                            "absolute rounded-sm bg-sky-400/90 border border-white/90",
-                            h.classes,
-                            h.cursor
-                          )}
-                          style={{
-                            width: `${handlePx}px`,
-                            height: `${handlePx}px`,
-                            borderWidth: `${1 / zoom}px`,
-                          }}
+                          className="absolute inset-y-0 left-1/3 bg-white/40"
+                          style={{ width: `${gridPx}px` }}
                         />
-                      ))}
-                  </div>
+                        <div
+                          className="absolute inset-y-0 left-2/3 bg-white/40"
+                          style={{ width: `${gridPx}px` }}
+                        />
+                        <div
+                          className="absolute inset-x-0 top-1/3 bg-white/40"
+                          style={{ height: `${gridPx}px` }}
+                        />
+                        <div
+                          className="absolute inset-x-0 top-2/3 bg-white/40"
+                          style={{ height: `${gridPx}px` }}
+                        />
+                      </div>
+                      {!spaceDown &&
+                        HANDLE_DEFS.map((h) => (
+                          <div
+                            key={h.id}
+                            onPointerDown={startResize(h.id)}
+                            data-testid={`crop-handle-${h.id}`}
+                            className={cn(
+                              "absolute rounded-sm bg-sky-400/90 border border-white/90",
+                              h.classes,
+                              h.cursor
+                            )}
+                            style={{
+                              width: `${handlePx}px`,
+                              height: `${handlePx}px`,
+                              borderWidth: `${1 / zoom}px`,
+                            }}
+                          />
+                        ))}
+                    </div>
+                  </>}
                 </div>
               </div>
             </div>}
@@ -1198,7 +1226,7 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
           {/* Desktop: fixed right-hand control panel */}
           <div
             className={cn(
-              "crop-editor-fade-in hidden lg:flex lg:w-[22rem] shrink-0 flex-col gap-3 rounded-md border p-3 backdrop-blur-md overflow-hidden",
+              "crop-editor-fade-in hidden lg:flex lg:w-[24rem] min-w-0 shrink-0 flex-col gap-3 rounded-md border p-3 backdrop-blur-md overflow-hidden",
               controlPanelSurface,
             )}
             data-testid="crop-side-panel"
@@ -1214,32 +1242,44 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
           <div
             className={cn(
               "crop-editor-fade-in lg:hidden shrink-0 flex items-stretch gap-2 rounded-md border p-2 backdrop-blur-md",
+              removing && "flex-wrap",
               controlPanelSurface,
             )}
             data-testid="crop-mobile-bar"
           >
-            <Drawer>
+            {removing && (
+              <p className="w-full px-1 text-xs leading-relaxed opacity-80" role="status" data-testid="ai-remove-mobile-status">
+                {!removal.supported ? t("aiRemove.unsupported")
+                  : removal.busy ? t("aiRemove.processing")
+                  : removal.url ? t("aiRemove.resultTitle")
+                  : removal.valid ? t("aiRemove.mobileReady")
+                  : t("aiRemove.emptyHint")}
+              </p>
+            )}
+            <Drawer open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
               <DrawerTrigger asChild>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={removing ? "default" : "outline"}
                   size="sm"
                   className="shrink-0 gap-1.5 px-3"
                   data-testid="crop-adjust-trigger"
-                  aria-label={t("crop.adjust")}
-                  title={t("crop.adjust")}
+                  aria-label={removing ? t("aiRemove.title") : t("crop.adjust")}
+                  title={removing ? t("aiRemove.title") : t("crop.adjust")}
                 >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  <span>{t("crop.adjust")}</span>
+                  {removing
+                    ? removal.busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Eraser className="h-4 w-4" />
+                    : <SlidersHorizontal className="h-4 w-4" />}
+                  <span>{removing ? t("crop.tabs.short.remove") : t("crop.adjust")}</span>
                 </Button>
               </DrawerTrigger>
               <DrawerContent className="max-h-[90dvh]" data-testid="crop-adjust-drawer">
                 <DrawerHeader className="shrink-0 pb-2">
                   <DrawerTitle className="text-base">
-                    {t("crop.adjust")}
+                    {removing ? t("aiRemove.title") : t("crop.adjust")}
                   </DrawerTitle>
                   <DrawerDescription className="sr-only">
-                    {t("crop.aspectRatio")}
+                    {removing ? t("aiRemove.description") : t("crop.aspectRatio")}
                   </DrawerDescription>
                 </DrawerHeader>
                 <div className="shrink-0 px-4 pb-3">
@@ -1253,6 +1293,26 @@ const CropWidget = forwardRef<CropWidgetHandle, CropWidgetProps>(function CropWi
                 </DrawerFooter>
               </DrawerContent>
             </Drawer>
+            {!removing && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 gap-1.5 border-blue-500/30 px-2.5 text-blue-700 dark:text-blue-300"
+                onClick={() => {
+                  openTab("remove");
+                  resetView();
+                  setMobileDrawerOpen(true);
+                }}
+                disabled={fit.batchWorking}
+                aria-label={t("aiRemove.title")}
+                title={t("aiRemove.title")}
+                data-testid="ai-remove-mobile-open"
+              >
+                <Eraser className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden min-[480px]:inline">{t("crop.tabs.short.remove")}</span>
+              </Button>
+            )}
             <div className="flex-1 min-w-0">
               {renderActionButtons(
                 "-mobile",

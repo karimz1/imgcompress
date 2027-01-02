@@ -3,6 +3,7 @@ import base64
 import os
 from io import BytesIO
 
+from PIL import Image
 from flask import Blueprint, Response, abort, jsonify, request, send_file, send_from_directory
 
 from backend.image_converter.application.compress_images_usecase import CompressImagesUseCase
@@ -11,6 +12,7 @@ from backend.image_converter.config import settings
 from backend.image_converter.core.factory.converter_factory import ImageConverterFactory
 from backend.image_converter.core.internals.utilities import has_internet
 from backend.image_converter.domain.image_resizer import ImageResizer
+from backend.image_converter.infrastructure import lama
 from backend.image_converter.infrastructure.ai_upscaler import AiUpscaler
 from backend.image_converter.infrastructure.conversion_job_store import ConversionJobStore
 from backend.image_converter.application import conversion_options as options
@@ -379,6 +381,31 @@ def edit():
     if not with_preview:
         return jsonify({"crop": crop})
     return jsonify({"crop": crop, "preview": "data:image/png;base64," + base64.b64encode(png).decode("ascii")})
+
+
+@api_blueprint.route("/editor/remove", methods=["POST"])
+def remove_selection():
+    upload = request.files.get("file")
+    try:
+        rect = tuple(int(request.form.get(key, "")) for key in ("x", "y", "width", "height"))
+    except ValueError:
+        return error(400, "Provide x, y, width and height in pixels.")
+    if not upload:
+        return error(400, "Select a file.")
+    preset = request.form.get("preset") or lama.DEFAULT_PRESET
+    try:
+        png = lama.remove(upload.stream, rect, _config.upscaling.max_output_megapixels, preset=preset)
+    except (OverflowError, Image.DecompressionBombError):
+        return error(413, "Image exceeds the AI Remove pixel limit.")
+    except lama.ModelUnavailable as exc:
+        return error(503, str(exc))
+    except ValueError as exc:
+        return error(400, str(exc))
+    except (OSError, SyntaxError):
+        return error(422, "AI Remove needs a valid still PNG, JPEG or WebP.")
+    response = send_file(png, mimetype="image/png")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @api_blueprint.route("/editor/assets", methods=["POST"])

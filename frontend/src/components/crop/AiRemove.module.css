@@ -1,0 +1,47 @@
+.shimmer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, 0.45) 50%, transparent 85%);
+  transform: translateX(-100%);
+  animation: ai-remove-shimmer 1.6s ease-in-out infinite;
+}
+
+.progress {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--primary) / 0.12);
+}
+
+.progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  animation: ai-remove-progress 1.35s ease-in-out infinite;
+}
+
+@keyframes ai-remove-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@keyframes ai-remove-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer::after { animation: none; display: none; }
+  .progress::after { animation: none; width: 100%; opacity: 0.5; }
+}

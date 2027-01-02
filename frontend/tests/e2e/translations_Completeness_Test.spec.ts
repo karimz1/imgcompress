@@ -45,6 +45,11 @@ const ALLOWED_IDENTICAL_VALUES = new Set<string>([
   "1080p, 16:9",
   // Same word in Spanish and Portuguese ("Abriendo el editor", "Abrindo o editor").
   "editor",
+  // Same word in French, German and Portuguese.
+  "Logo",
+  // Same words in German.
+  "Text",
+  "Person",
 ]);
 
 type Tree = { [key: string]: unknown };
