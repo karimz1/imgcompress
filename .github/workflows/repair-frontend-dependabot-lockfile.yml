@@ -303,9 +303,13 @@ jobs:
           bot_email="${bot_id}+${bot_login}@users.noreply.github.com"
           message="$(printf 'chore: regenerate pnpm lockfile after dependabot merge\n\nRoot cause and recovery docs: %s' "$DOCS_URL")"
 
+          # Pass the base64 content via a file. As a command line argument it exceeds
+          # the per-argument length limit for this lockfile (jq: Argument list too long).
+          CONTENT_B64="${RUNNER_TEMP}/lockfile.b64"
+          base64 < "$NEW_LOCKFILE" | tr -d '\n' > "$CONTENT_B64"
           jq -n \
             --arg message "$message" \
-            --arg content "$(base64 < "$NEW_LOCKFILE" | tr -d '\n')" \
+            --rawfile content "$CONTENT_B64" \
             --arg branch "$HEAD_REF" \
             --arg sha "$current_sha" \
             --arg name "$bot_login" \
