@@ -76,6 +76,7 @@ There is one API, `/api/v1`, and the web UI is just one of its clients: every bu
 - **Contract:** `presentation/web/openapi.py` builds the OpenAPI 3.1 document. Tests fail if a route is missing from it (or it lists a route that does not exist), if an operation lacks a summary, description, tags or parameter examples, if the document is not valid OpenAPI, or if a real answer does not match its documented schema.
 - **Docs:** with `ENABLE_PUBLIC_API=true`, Swagger UI is at `/api/v1/docs` and the document at `/api/v1/openapi.json`. The Swagger files come from the `swagger-ui-dist` npm package and are copied into the image at build time, so the page works offline (no CDN). The document's server URL is `PUBLIC_BASE_URL` plus `/api/v1` when that is set (same env as the ntfy share links, trailing slash stripped); otherwise it is the relative path `/api/v1`, so Swagger uses the current origin and never shows localhost. Curl examples in the document follow the same rule, with `https://imgcompress.example.com` as a placeholder when the env is unset. `API_ONLY=true` also serves these docs (the public API is on) but does not serve the web UI.
 - **Two ways to convert:** `POST /api/v1/convert` waits and answers with the file itself (or a ZIP for several files), which suits a plugin that posts one image. `POST /api/v1/jobs` is the background job described below; the web UI uses it so long AI work survives a closed tab.
+- **MCP server:** `mcp-server/` is one more client of `/api/v1`, for AI assistants. The MCP client (Claude Desktop, Claude Code, ...) starts it on the user's computer and talks to it over stdio, so it opens no port and is not part of the image. It reads the input files there, runs the job flow like the web UI (cancels the job when the client cancels) and saves the results next to the inputs. A CI test compares its options with the `POST /jobs` form of the OpenAPI document, so the two cannot drift apart.
 
 ### Who may call it
 
@@ -131,3 +132,4 @@ The browser starts a job, gets `202 Accepted` with an id, and asks for the statu
 | Cleanup | `backend/image_converter/infrastructure/cleanup_service.py` |
 | Polling in the browser | `frontend/src/lib/conversionJob.ts` |
 | Settings | `backend/image_converter/config/app.json` |
+| MCP server for AI assistants | `mcp-server/imgcompress_mcp/` |

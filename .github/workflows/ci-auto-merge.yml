@@ -66,7 +66,7 @@ jobs:
           python -m pip install ruff==0.15.14
 
       - name: Run Ruff
-        run: ruff check backend tests healthcheck.py update_dockerhub_description.py
+        run: ruff check backend tests healthcheck.py update_dockerhub_description.py mcp-server
 
   scan-image:
     name: scan local image
@@ -596,6 +596,101 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  test-mcp-server:
+    # The MCP server (mcp-server/) the way an MCP client uses it: unit tests
+    # against a fake API, then the tools over stdio against the real /api/v1
+    # of the app container. The container runs with the public API on and a
+    # key, so the contract test can read the OpenAPI document and the key is
+    # checked. Python 3.11 is the oldest version the package supports.
+    name: test MCP server
+    needs: lint-python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Authenticate to dhi.io for DHI base images
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REGISTRY_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUBACTIONS_DOCKERHUB_PULL_TOKEN || secrets.DOCKERHUB_TOKEN }}
+        run: ./scripts/dockerLoginWithRetry.sh dhi.io
+
+      - name: Build Application Container
+        uses: ./.github/actions/docker-build
+        with:
+          context: .
+          platform: linux/amd64
+          tags: karimz1/imgcompress:local-test
+          cache-scope: app-linux/amd64
+
+      - name: Run Application Container (Host Networking)
+        run: |
+          docker run -d \
+            --platform linux/amd64 \
+            --network host \
+            -e ENABLE_PUBLIC_API=true \
+            -e PUBLIC_API_KEY=e2e-test-key-not-a-secret \
+            --name app \
+            karimz1/imgcompress:local-test web
+
+      - name: Wait for the app to be ready
+        run: |
+          for attempt in $(seq 1 120); do
+            curl -fsS "http://localhost:5000/api/v1/health" > /dev/null 2>&1 && { echo "App is up after ${attempt}s"; exit 0; }
+            sleep 1
+          done
+          echo "::error::App did not answer on :5000/api/v1/health within 120s"
+          docker logs --tail 200 app || true
+          exit 1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+
+      - name: Install the MCP server
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "./mcp-server[test]"
+
+      - name: Run MCP server tests
+        working-directory: mcp-server
+        env:
+          IMGCOMPRESS_E2E_URL: http://localhost:5000
+          IMGCOMPRESS_E2E_API_KEY: e2e-test-key-not-a-secret
+        run: python -m pytest -ra --junitxml=../test-reports/mcp-server.xml
+
+      - name: Collect app log and stop the app
+        if: always()
+        run: |
+          mkdir -p ci-logs
+          docker logs app > ci-logs/app.log 2>&1 || true
+          docker rm -f app || true
+
+      - name: Test summary
+        if: always()
+        run: python3 scripts/ciTestSummary.py "MCP server" test-reports/mcp-server.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mcp-server-report
+          path: |
+            test-reports/
+            ci-logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
   ci-status:
     # One check that is green only when every job above is. Require this one
     # instead of each matrix entry, so renaming a scenario never blocks merges.
@@ -609,6 +704,7 @@ jobs:
       - test-e2e
       - test-feature-flags-matrix
       - test-unverified-formats-api
+      - test-mcp-server
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -642,6 +738,7 @@ jobs:
       - test-e2e
       - test-feature-flags-matrix
       - test-unverified-formats-api
+      - test-mcp-server
     timeout-minutes: 10
     # success() is required: a custom if: replaces the implicit needs-success
     # check, and without it a failed CI run on main could still dispatch deploy.
@@ -674,6 +771,7 @@ jobs:
       - test-e2e
       - test-feature-flags-matrix
       - test-unverified-formats-api
+      - test-mcp-server
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
