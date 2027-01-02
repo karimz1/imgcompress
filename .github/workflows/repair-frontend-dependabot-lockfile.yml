@@ -288,7 +288,7 @@ jobs:
           # -f puts ref in the query string with proper encoding; branch names may
           # legally contain characters like & and # that would otherwise split it.
           current_sha="$(
-            gh api "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
+            gh api --method GET "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
           )"
           new_sha="$(git hash-object "$NEW_LOCKFILE")"
 
