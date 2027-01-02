@@ -191,8 +191,8 @@ function HomePageContent() {
     ? "bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-gray-50"
     : "bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900";
   const cardClass = isDarkTheme
-    ? "border-white/10 bg-gray-900/80 shadow-[0_45px_120px_rgba(15,23,42,0.85)] text-gray-100"
-    : "border-slate-200 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.2)] text-slate-900";
+    ? "border-white/10 bg-gray-900/85 shadow-[0_45px_120px_rgba(15,23,42,0.78)] text-gray-100"
+    : "border-slate-200/80 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.16)] text-slate-900";
   const cardTitleClass = isDarkTheme
     ? "text-white"
     : "text-slate-900";
@@ -783,38 +783,36 @@ function HomePageContent() {
       />
       <BackendStatusBanner backendDown={isDown} />
 
-      <div className="relative w-full px-4 py-10 sm:px-6 flex-grow flex flex-col items-center text-foreground">
+      <div className="relative w-full px-3 py-8 sm:px-6 sm:py-12 flex-grow flex flex-col items-center text-foreground">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
         >
-          <div className={cn("absolute -top-16 right-0 h-48 w-48 rounded-full blur-[64px]", accentOneClass)} />
-          <div className={cn("absolute bottom-0 left-0 h-56 w-56 rounded-full blur-[72px]", accentTwoClass)} />
+          <div className={cn("absolute -top-16 right-0 h-56 w-56 rounded-full blur-[80px]", accentOneClass)} />
+          <div className={cn("absolute bottom-0 left-0 h-64 w-64 rounded-full blur-[88px]", accentTwoClass)} />
         </div>
         <ToastContainer />
-        <Card className={cn("w-full max-w-3xl border backdrop-blur-xl transition-colors", cardClass)}>
-          {configReady && !disableLogo ? (
-            <CardHeader className="pt-12 pb-8 flex flex-col items-center">
+        <Card className={cn("w-full min-w-0 max-w-4xl overflow-hidden rounded-3xl border backdrop-blur-xl transition-colors", cardClass)}>
+          <CardHeader className="flex flex-col items-center gap-2 px-4 pt-9 pb-6 sm:px-8 sm:pt-12 sm:pb-8">
+            {configReady && !disableLogo ? (
               <BrandLogo
                 width={260}
                 height={260}
                 alt="ImgCompress - Image Compression Tool"
-                className="h-auto w-[220px] sm:w-[240px] md:w-[260px] drop-shadow-xl"
+                className="h-auto w-[min(220px,70vw)] drop-shadow-xl sm:w-[240px] md:w-[260px]"
               />
-            </CardHeader>
-          ) : (
-            <CardHeader className="pt-12 pb-10 flex flex-col items-center">
+            ) : (
               <CardTitle
-                className={`text-center text-3xl md:text-4xl font-bold tracking-tight ${cardTitleClass}`}
+                className={`text-center text-3xl font-bold tracking-tight sm:text-4xl ${cardTitleClass}`}
               >
                 imgcompress
               </CardTitle>
-              <p className="text-center text-sm md:text-base text-muted-foreground mt-2" data-testid="page-subtitle">
-                {t("page.subtitle")}
-              </p>
-            </CardHeader>
-          )}
-          <CardContent className="px-6 pb-8 sm:px-10 sm:pb-12">
+            )}
+            <p className="max-w-prose text-center text-sm text-muted-foreground sm:text-base" data-testid="page-subtitle">
+              {t("page.subtitle")}
+            </p>
+          </CardHeader>
+          <CardContent className="px-4 pb-6 sm:px-8 sm:pb-10 md:px-10">
             <FileConversionForm
               isLoading={isLoading}
               error={error}
@@ -882,12 +880,14 @@ function HomePageContent() {
 
         {!storageManagementDisabled && (
           <>
-            <div className="fixed bottom-4 right-4">
+            <div className="fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6">
               <button
                 disabled={isLoading}
                 onClick={() => setFileManagerOpen(true)}
+                aria-label={t("page.adminTools")}
+                title={t("page.adminTools")}
                 data-testid="storage-management-btn"
-                className={`rounded-full p-3 shadow-lg hover:shadow-xl ${isLoading ? "opacity-50 cursor-not-allowed" : "bg-blue-500"
+                className={`rounded-full p-3 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${isLoading ? "opacity-50 cursor-not-allowed" : "bg-blue-500 text-white"
                   }`}
               >
                 <HardDrive className="h-6 w-6" />
@@ -914,7 +914,7 @@ function HomePageContent() {
           </>
         )}
 
-        <div className="fixed bottom-4 left-4 z-40">
+        <div className="fixed bottom-4 left-4 z-40 sm:bottom-6 sm:left-6">
           <HelpButton />
         </div>
 
