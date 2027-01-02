@@ -14,7 +14,7 @@ jsonify==0.5
 apscheduler==3.11.4
 pillow_heif==1.9.0
 pypdfium2==5.16.1
-psd-tools==1.28.0
+psd-tools==1.29.0
 CairoSVG==2.9.1
 rembg==2.0.90
 onnxruntime==1.31.1
