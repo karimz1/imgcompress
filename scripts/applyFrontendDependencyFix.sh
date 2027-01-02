@@ -48,7 +48,8 @@ echo "Activated pnpm $(corepack pnpm --version)"
 
 echo "Removing generated frontend dependency artifacts..."
 rm -rf node_modules
-rm -f pnpm-lock.yaml
+# Keep the existing lockfile so pnpm only updates what the manifests changed.
+# Resolving from scratch would also bump unrelated packages within their ranges.
 
 echo "Regenerating frontend/pnpm-lock.yaml..."
 PNPM_INSTALL_ARGS_ARRAY=()

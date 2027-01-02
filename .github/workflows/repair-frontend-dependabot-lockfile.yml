@@ -149,7 +149,7 @@ jobs:
           fetch_manifest() {
             local name="$1"
             local target="frontend/${name}"
-            if gh api "repos/${REPOSITORY}/contents/frontend/${name}" \
+            if gh api --method GET "repos/${REPOSITORY}/contents/frontend/${name}" \
                  -f "ref=${MERGE_REF}" \
                  -H "Accept: application/vnd.github.raw" > "${target}.pr" 2>/dev/null; then
               mv "${target}.pr" "$target"
@@ -203,7 +203,7 @@ jobs:
       - name: Mint imgcompress-chan push token
         id: app-token
         if: needs.regenerate.result == 'success' && needs.regenerate.outputs.is_fork != 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           app-id: ${{ secrets.IMGCOMPRESS_CHAN_APP_ID }}
           private-key: ${{ secrets.IMGCOMPRESS_CHAN_PRIVATE_KEY }}
@@ -214,7 +214,7 @@ jobs:
       - name: Mint imgcompress-chan comment token
         id: comment-token
         if: always() && steps.app-token.outcome == 'skipped'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           app-id: ${{ secrets.IMGCOMPRESS_CHAN_APP_ID }}
           private-key: ${{ secrets.IMGCOMPRESS_CHAN_PRIVATE_KEY }}
@@ -274,7 +274,7 @@ jobs:
           # -f puts ref in the query string with proper encoding; branch names may
           # legally contain characters like & and # that would otherwise split it.
           current_sha="$(
-            gh api "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
+            gh api --method GET "repos/${REPOSITORY}/contents/${LOCKFILE}" -f "ref=${HEAD_REF}" --jq '.sha' 2>/dev/null || true
           )"
           new_sha="$(git hash-object "$NEW_LOCKFILE")"
 
@@ -289,9 +289,13 @@ jobs:
           bot_email="${bot_id}+${bot_login}@users.noreply.github.com"
           message="$(printf 'chore: regenerate pnpm lockfile after dependabot merge\n\nRoot cause and recovery docs: %s' "$DOCS_URL")"
 
+          # Pass the base64 content via a file. As a command line argument it exceeds
+          # the per-argument length limit for this lockfile (jq: Argument list too long).
+          CONTENT_B64="${RUNNER_TEMP}/lockfile.b64"
+          base64 < "$NEW_LOCKFILE" | tr -d '\n' > "$CONTENT_B64"
           jq -n \
             --arg message "$message" \
-            --arg content "$(base64 < "$NEW_LOCKFILE" | tr -d '\n')" \
+            --rawfile content "$CONTENT_B64" \
             --arg branch "$HEAD_REF" \
             --arg sha "$current_sha" \
             --arg name "$bot_login" \
