@@ -2,15 +2,16 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Crop, Image as ImageIcon, Layers, Move, type LucideIcon } from "lucide-react";
+import { Crop, Eraser, Image as ImageIcon, Layers, Move, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type EditorTab = "crop" | "fit" | "background" | "layers";
-export const EDITOR_TABS: EditorTab[] = ["crop", "fit", "background", "layers"];
-/** Small screens and touch: cropping and the target size only. */
-export const COMPACT_TABS: EditorTab[] = ["crop", "fit"];
+export type EditorTab = "crop" | "remove" | "fit" | "background" | "layers";
+export const EDITOR_TABS: EditorTab[] = ["crop", "remove", "fit", "background", "layers"];
+/** Small screens and touch: cropping, removal and the target size. */
+export const COMPACT_TABS: EditorTab[] = ["crop", "remove", "fit"];
 const icons: Record<EditorTab, LucideIcon> = {
   crop: Crop,
+  remove: Eraser,
   fit: Move,
   background: ImageIcon,
   layers: Layers,
@@ -50,7 +51,7 @@ export function CropEditorTabs({
       aria-label={t("crop.editorTitle")}
       className={cn(
         "grid min-w-0 flex-1 gap-0.5 rounded-lg bg-current/5 p-1",
-        tabs.length === 4 ? "grid-cols-4" : "grid-cols-2",
+        tabs.length === 5 ? "flex" : tabs.length === 4 ? "grid-cols-4" : tabs.length === 3 ? "grid-cols-3" : "grid-cols-2",
       )}
       data-testid={`crop-editor-tabs${suffix}`}
     >
@@ -79,6 +80,7 @@ export function CropEditorTabs({
               "flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 text-[11px] font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-40",
               // Four tabs share a narrow panel: icon above a label of up to two lines.
               tabs.length > 2 ? "min-h-12" : "sm:flex-row sm:gap-1.5 sm:text-xs",
+              tabs.length === 5 && "flex-auto px-0.5",
               value === tab
                 ? "bg-background text-foreground shadow-sm"
                 : "opacity-65 hover:bg-current/5 hover:opacity-100",
@@ -88,7 +90,7 @@ export function CropEditorTabs({
             <span
               className={cn(
                 "max-w-full",
-                tabs.length > 2 ? "line-clamp-2 text-center [hyphens:manual]" : "truncate",
+                tabs.length > 2 ? "line-clamp-2 text-center [hyphens:manual] [overflow-wrap:anywhere]" : "truncate",
               )}
             >
               {t(`crop.tabs.short.${tab}`)}

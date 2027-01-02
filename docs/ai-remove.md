@@ -16,16 +16,18 @@ then `lama_fp32.onnx` in `IMGCOMPRESS_MODEL_HOME` (default `.models`).
 ## How to use
 
 1. Open a still JPEG, PNG or WebP in the image editor.
-2. In Crop, choose a free aspect ratio and draw a tight selection around the object,
-   logo, watermark or text you want to remove.
+2. Open the **AI Remove** tab next to **Crop** and draw a tight box around the object,
+   logo, watermark or text you want to remove. On small screens, use **AI Remove**
+   in the bottom bar. Drag the box to move it, or use its corner handles to resize it.
+   The removal selection is independent of the Crop selection.
 3. Choose a removal preset:
    - **Remove logo**: tight margin for crisp logo edges and drop shadows.
    - **Remove watermark**: native-resolution strip processing for overlays and long watermarks.
    - **Remove text**: minimal margin to keep nearby details sharp.
    - **Remove object**: balanced margin and smooth edge blend for everyday objects.
    - **Remove person**: wider margin and context for silhouettes and cast shadows.
-4. Click **AI Remove** and wait for the high-quality pass to finish.
-5. Inspect the preview at full resolution and download the edited PNG.
+4. Click **Remove** and wait for the high-quality pass to finish.
+5. Compare the result with the original, inspect the full-resolution preview and download the edited PNG.
 
 Only the selected area (plus the small preset margin) is modified. Every pixel outside
 that margin stays identical to the original file. Other editor adjustments and layers
